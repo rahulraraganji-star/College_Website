@@ -9,7 +9,7 @@ const renderMobileTitle = (title) => {
     const lines = title.split("\n").filter((line) => line.trim().length > 0);
     if (lines.length > 0) {
       return lines.map((line, idx) => (
-        <span key={idx} className="block whitespace-nowrap">
+        <span key={idx} className="block">
           {line}
         </span>
       ));
@@ -20,8 +20,8 @@ const renderMobileTitle = (title) => {
   if (collegeMatch) {
     return (
       <>
-        <span className="block whitespace-nowrap">{collegeMatch[1]}</span>
-        <span className="block whitespace-nowrap">{collegeMatch[2]}</span>
+        <span className="block">{collegeMatch[1]}</span>
+        <span className="block">{collegeMatch[2]}</span>
       </>
     );
   }
@@ -77,11 +77,13 @@ const Header = ({ data }) => {
               <h1
                 className="
                   text-[#233044]
-                  text-[clamp(1.2rem,5.6vw,1.95rem)]
+                  text-[clamp(1.125rem,0.75rem+2.5vw,1.95rem)]
                   leading-[1.12]
                   tracking-[-0.02em]
                   font-medium
                   font-[Jaini_Purva]
+                  break-words
+                  text-balance
                 "
               >
                 {renderMobileTitle(data.title)}
@@ -97,6 +99,7 @@ const Header = ({ data }) => {
                     sm:text-[14px]
                     font-medium
                     tracking-[0.04em]
+                    break-words
                   "
                 >
                   {data.subtitle}
@@ -115,6 +118,7 @@ const Header = ({ data }) => {
                     tracking-[0.05em]
                     uppercase
                     font-normal
+                    break-words
                   "
                 >
                   {data.tagline}

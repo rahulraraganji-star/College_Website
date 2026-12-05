@@ -141,7 +141,7 @@ const Navbar = () => {
 
     const parentRect = parentLi.getBoundingClientRect();
     const dropdownContent = el.querySelector(".dropdown-card");
-    const contentWidth = dropdownContent?.offsetWidth || 760;
+    const contentWidth = dropdownContent?.offsetWidth || 920;
 
     // Reset styles
     el.style.position = "absolute";
@@ -290,9 +290,25 @@ const Navbar = () => {
                         transition-all duration-150 ease-out transform-gpu
                       "
                     >
-                      <div className="dropdown-card bg-white border border-[#E5E5E5] shadow-[0_15px_35px_rgba(0,0,0,0.08)] rounded-2xl p-5 w-[760px] max-w-[calc(100vw-32px)] whitespace-normal">
+                      <div
+                        className={`dropdown-card bg-white border border-[#EDE8DE] shadow-[0_16px_36px_-6px_rgba(0,0,0,0.08),0_4px_16px_-2px_rgba(0,0,0,0.03)] rounded-2xl p-5 sm:p-6 ${
+                          menu.items.length === 1
+                            ? "w-[360px]"
+                            : menu.items.length === 2
+                            ? "w-[620px]"
+                            : "w-[890px] min-[1280px]:w-[920px]"
+                        } max-w-[calc(100vw-32px)] whitespace-normal`}
+                      >
 
-                        <div className="grid grid-cols-3 gap-2.5">
+                        <div
+                          className={`grid ${
+                            menu.items.length === 1
+                              ? "grid-cols-1"
+                              : menu.items.length === 2
+                              ? "grid-cols-2"
+                              : "grid-cols-3"
+                          } gap-x-6 gap-y-2`}
+                        >
 
                           {menu.items.map((item) => {
 
@@ -308,24 +324,26 @@ const Navbar = () => {
                                 onMouseEnter={() => {
                                   if (itemSlug) prefetchPage(itemSlug);
                                 }}
-                                className="flex items-center gap-3 p-2.5 rounded-xl transition-colors duration-150 hover:bg-[#F8F6F1]/60 min-w-0"
+                                className="group/item flex items-start gap-3.5 p-2.5 px-3 rounded-xl transition-all duration-150 hover:bg-[#FAF7F0] min-w-0"
                               >
 
-                                <div className="w-8 h-8 bg-[#FFF4D6] rounded-lg flex items-center justify-center text-[#C89B2F] shrink-0 transition-colors">
+                                <div className="w-11 h-11 bg-[#FBF3DC] rounded-xl flex items-center justify-center text-[#9F7D3F] shrink-0 transition-transform duration-150 group-hover/item:scale-105">
 
-                                  {Icon && (
-                                    <Icon size={16} />
+                                  {Icon ? (
+                                    <Icon size={19} strokeWidth={1.8} />
+                                  ) : (
+                                    <Icons.FileText size={19} strokeWidth={1.8} />
                                   )}
 
                                 </div>
 
-                                <div className="min-w-0 flex-1">
+                                <div className="min-w-0 flex-1 pt-0.5">
 
-                                  <h4 className="text-[13.5px] font-bold font-nav text-gray-900 transition-colors duration-150 hover:text-[#C89B2F] leading-snug break-words whitespace-normal">
+                                  <h4 className="text-[14px] font-medium text-neutral-800 transition-colors duration-150 group-hover/item:text-[#9F7D3F] leading-[1.35] break-words whitespace-normal">
                                     {item.label}
                                   </h4>
 
-                                  <p className="text-[11.5px] font-medium text-gray-500 whitespace-normal">
+                                  <p className="text-[12px] font-normal text-neutral-400 whitespace-normal mt-0.5">
                                     View details
                                   </p>
 

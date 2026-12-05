@@ -144,7 +144,8 @@ export default function CoreStrengths({ data }) {
             className="
               mt-5
               max-w-[12ch]
-              font-serif
+              font-['Georgia',serif]
+              font-normal
               text-[44px]
               leading-[1.02]
               tracking-[-0.035em]
@@ -229,7 +230,7 @@ export default function CoreStrengths({ data }) {
               {data.tag}
             </p>
 
-            <h2 className="mt-4 text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl">
+            <h2 className="mt-4 font-['Georgia',serif] font-normal text-4xl tracking-tight text-slate-900 sm:text-5xl">
               {data.title}
             </h2>
 
