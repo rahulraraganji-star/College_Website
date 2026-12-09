@@ -7,6 +7,7 @@ export const PERMISSIONS = {
   PAGES_CREATE: "pages.create",
   PAGES_EDIT: "pages.edit",
   PAGES_DELETE: "pages.delete",
+  PAGES_PUBLISH: "pages.publish",
 
   /* ==========================================
      NOTICES
@@ -115,6 +116,10 @@ export const PERMISSION_GROUPS = [
       {
         key: PERMISSIONS.PAGES_DELETE,
         label: "Delete",
+      },
+      {
+        key: PERMISSIONS.PAGES_PUBLISH,
+        label: "Publish",
       },
     ],
   },

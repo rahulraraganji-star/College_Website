@@ -29,9 +29,7 @@ const CreateUserOverlay = ({ onClose }) => {
   // ==========================================
 
   const [pages, setPages] = useState([]);
-  const [pageSections, setPageSections] = useState({});
   const [loadingPages, setLoadingPages] = useState(false);
-  const [loadingSections, setLoadingSections] = useState({});
 
   // ==========================================
   // FORM STATE
@@ -129,84 +127,21 @@ const CreateUserOverlay = ({ onClose }) => {
   }, []);
 
   // ==========================================
-  // PAGE TOGGLE WITH SECTION LOADING
+  // PAGE TOGGLE
   // ==========================================
 
-  const togglePage = async (page) => {
+  const togglePage = (page) => {
     const slug = page.slug;
-
-    const isSelected =
-      selectedPages.includes(slug);
+    const isSelected = selectedPages.includes(slug);
 
     if (isSelected) {
       setSelectedPages((current) =>
-        current.filter(
-          (item) => item !== slug
-        )
+        current.filter((item) => item !== slug)
       );
-
       return;
     }
 
-    setSelectedPages((current) => [
-      ...current,
-      slug,
-    ]);
-
-    // Already loaded
-    if (pageSections[slug]) {
-      return;
-    }
-
-    try {
-      setLoadingSections((current) => ({
-        ...current,
-        [slug]: true,
-      }));
-
-      setError("");
-
-      const response = await fetch(
-        `${API_URL}/pages/${slug}`,
-        {
-          credentials: "include",
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-          "Failed to load page sections."
-        );
-      }
-
-      // Your API returns the page directly
-      setPageSections((current) => ({
-        ...current,
-        [slug]: Array.isArray(data.sections)
-          ? data.sections
-          : [],
-      }));
-
-    } catch (error) {
-      console.error(
-        "FETCH PAGE SECTIONS ERROR:",
-        error
-      );
-
-      setError(
-        error.message ||
-        "Failed to load page sections."
-      );
-
-    } finally {
-      setLoadingSections((current) => ({
-        ...current,
-        [slug]: false,
-      }));
-    }
+    setSelectedPages((current) => [...current, slug]);
   };
 
   // ==========================================
@@ -580,50 +515,6 @@ const CreateUserOverlay = ({ onClose }) => {
                             </p>
                           </div>
                         </label>
-
-                        {/* SECTIONS */}
-                        {selected && (
-                          <div className="border-t border-gray-100 bg-gray-50 p-4">
-                            {loadingSections[page.slug] ? (
-                              <p className="text-xs text-gray-500">
-                                Loading sections...
-                              </p>
-                            ) : (
-                              <div className="space-y-2">
-                                {(
-                                  pageSections[
-                                    page.slug
-                                  ] || []
-                                ).map((section) => (
-                                  <label
-                                    key={section.id}
-                                    className="
-                                      flex
-                                      cursor-pointer
-                                      items-center
-                                      gap-3
-                                      rounded-lg
-                                      border
-                                      border-gray-200
-                                      bg-white
-                                      px-3
-                                      py-3
-                                    "
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      className="h-4 w-4"
-                                    />
-
-                                    <span className="text-sm text-gray-700">
-                                      {section.type}
-                                    </span>
-                                  </label>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
                       </div>
                     );
                   })}

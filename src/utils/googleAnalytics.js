@@ -28,16 +28,17 @@ export const initGoogleAnalytics = async () => {
       }
     }
 
-    if (!measurementId || !measurementId.startsWith("G-")) {
+    const trimmedId = typeof measurementId === "string" ? measurementId.trim() : "";
+    if (!/^G-[A-Z0-9]{4,32}$/i.test(trimmedId)) {
       return;
     }
 
-    currentMeasurementId = measurementId;
+    currentMeasurementId = trimmedId;
 
     // 3. Inject Google Tag script into document head
     const script = document.createElement("script");
     script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(trimmedId)}`;
     document.head.appendChild(script);
 
     // 4. Initialize dataLayer and gtag function
@@ -48,7 +49,7 @@ export const initGoogleAnalytics = async () => {
     window.gtag = gtag;
 
     gtag("js", new Date());
-    gtag("config", measurementId, {
+    gtag("config", trimmedId, {
       send_page_view: false, // We handle page views manually on route changes
     });
 

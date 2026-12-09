@@ -1,5 +1,44 @@
-import React, { useMemo } from "react";
+import React, { useLayoutEffect, useMemo, useRef } from "react";
 import { Quote } from "lucide-react";
+import { renderSanitizedHtml } from "../../utils/sanitizeHtml";
+import { toSafeUrl } from "../../utils/safeUrl";
+
+const UNSAFE_HTML_TAGS = new Set([
+  "script",
+  "style",
+  "iframe",
+  "object",
+  "embed",
+  "svg",
+  "form",
+  "link",
+  "meta",
+  "base",
+]);
+
+/**
+ * Renders HTML fragments safely via native Sanitizer API or DOMPurify DocumentFragment,
+ * never passing HTML strings to dangerouslySetInnerHTML or innerHTML.
+ */
+const SafeHtmlBlock = ({ tag: Tag = "div", className = "", html = "" }) => {
+  const containerRef = useRef(null);
+
+  useLayoutEffect(() => {
+    let cancelled = false;
+    const el = containerRef.current;
+    if (!el) return undefined;
+
+    Promise.resolve(renderSanitizedHtml(el, html)).catch(() => {
+      if (!cancelled && el) el.replaceChildren();
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [html]);
+
+  return <Tag ref={containerRef} className={className} />;
+};
 
 /**
  * Editorial Rich Text Renderer
@@ -42,16 +81,20 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
 
         if (node.nodeType === Node.ELEMENT_NODE) {
           const tagName = node.tagName.toLowerCase();
+          if (UNSAFE_HTML_TAGS.has(tagName)) {
+            return null;
+          }
           const innerHtml = node.innerHTML;
           const textContent = node.textContent || "";
 
           // Headings
           if (tagName === "h1") {
             return (
-              <h1
+              <SafeHtmlBlock
                 key={index}
+                tag="h1"
                 className="font-['Fraunces'] text-[32px] md:text-[40px] font-medium text-[#2A2623] tracking-tight leading-tight mt-10 mb-5"
-                dangerouslySetInnerHTML={{ __html: innerHtml }}
+                html={innerHtml}
               />
             );
           }
@@ -65,9 +108,10 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
                     Section
                   </span>
                 </div>
-                <h2
+                <SafeHtmlBlock
+                  tag="h2"
                   className="font-['Fraunces'] text-[26px] md:text-[32px] font-medium text-[#2A2623] tracking-tight leading-snug"
-                  dangerouslySetInnerHTML={{ __html: innerHtml }}
+                  html={innerHtml}
                 />
               </div>
             );
@@ -75,20 +119,22 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
 
           if (tagName === "h3") {
             return (
-              <h3
+              <SafeHtmlBlock
                 key={index}
+                tag="h3"
                 className="font-['Fraunces'] text-[21px] md:text-[24px] font-medium text-[#2A2623] tracking-tight leading-snug mt-8 mb-4 border-l-2 border-[#C9A555] pl-4"
-                dangerouslySetInnerHTML={{ __html: innerHtml }}
+                html={innerHtml}
               />
             );
           }
 
           if (tagName === "h4" || tagName === "h5" || tagName === "h6") {
             return (
-              <h4
+              <SafeHtmlBlock
                 key={index}
+                tag="h4"
                 className="font-['Inter'] text-[16px] md:text-[18px] font-semibold text-[#2A2623] tracking-tight mt-6 mb-3"
-                dangerouslySetInnerHTML={{ __html: innerHtml }}
+                html={innerHtml}
               />
             );
           }
@@ -107,23 +153,25 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
                   key={index}
                   className="mt-8 pt-6 border-t border-[#E6DED3] max-w-md"
                 >
-                  <div
+                  <SafeHtmlBlock
+                    tag="div"
                     className="font-['Inter'] text-[15px] leading-relaxed text-[#2A2623] [&>strong]:font-semibold [&>strong]:text-[#1E1B18] [&>strong]:text-[17px] [&>strong]:font-['Fraunces'] [&>strong]:block [&>strong]:mb-1"
-                    dangerouslySetInnerHTML={{ __html: innerHtml }}
+                    html={innerHtml}
                   />
                 </div>
               );
             }
 
             return (
-              <p
+              <SafeHtmlBlock
                 key={index}
+                tag="p"
                 className={`font-['Inter'] text-[#4A433B] mb-6 last:mb-0 ${
                   isLead
                     ? "editorial-lead text-[18px] md:text-[20px] leading-[1.75] text-[#24201D] font-normal"
                     : "text-[16px] md:text-[17px] leading-8 font-normal"
                 } [&>strong]:font-semibold [&>strong]:text-[#1E1B18] [&>a]:text-[#8A6B3F] [&>a]:underline [&>a]:underline-offset-4 hover:[&>a]:text-[#C9A555]`}
-                dangerouslySetInnerHTML={{ __html: innerHtml }}
+                html={innerHtml}
               />
             );
           }
@@ -138,9 +186,10 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
                 <div className="absolute top-4 right-5 opacity-10 pointer-events-none text-[#8A6B3F]">
                   <Quote size={56} />
                 </div>
-                <blockquote
+                <SafeHtmlBlock
+                  tag="blockquote"
                   className="font-['Fraunces'] italic text-[18px] sm:text-[21px] md:text-[22px] leading-[1.6] text-[#2A2623] relative z-10"
-                  dangerouslySetInnerHTML={{ __html: innerHtml }}
+                  html={innerHtml}
                 />
               </div>
             );
@@ -154,9 +203,10 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
                 {listItems.map((li, liIdx) => (
                   <li key={liIdx} className="flex items-start gap-3 text-[16px] md:text-[17px] leading-7 text-[#4A433B]">
                     <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[#C9A555] shrink-0" />
-                    <span
+                    <SafeHtmlBlock
+                      tag="span"
                       className="flex-1 [&>strong]:font-semibold [&>strong]:text-[#1E1B18]"
-                      dangerouslySetInnerHTML={{ __html: li.innerHTML }}
+                      html={li.innerHTML}
                     />
                   </li>
                 ))}
@@ -176,9 +226,10 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
                     <span className="shrink-0 flex items-center justify-center w-7 h-7 rounded-lg bg-[#8A6B3F]/10 text-[#8A6B3F] font-['IBM_Plex_Mono'] text-xs font-semibold">
                       {String(liIdx + 1).padStart(2, "0")}
                     </span>
-                    <div
+                    <SafeHtmlBlock
+                      tag="div"
                       className="flex-1 font-['Inter'] text-[15px] md:text-[16px] leading-7 text-[#4A433B] pt-0.5 [&>strong]:font-semibold [&>strong]:text-[#1E1B18]"
-                      dangerouslySetInnerHTML={{ __html: li.innerHTML }}
+                      html={li.innerHTML}
                     />
                   </li>
                 ))}
@@ -193,9 +244,10 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
                 key={index}
                 className="my-8 w-full overflow-x-auto rounded-xl border border-[#E6DED3] bg-white shadow-sm [-webkit-overflow-scrolling:touch]"
               >
-                <div
+                <SafeHtmlBlock
+                  tag="div"
                   className="editorial-prose min-w-[500px]"
-                  dangerouslySetInnerHTML={{ __html: node.outerHTML }}
+                  html={node.outerHTML}
                 />
               </div>
             );
@@ -215,7 +267,12 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
           // Images
           if (tagName === "img" || node.querySelector("img")) {
             const img = tagName === "img" ? node : node.querySelector("img");
-            const src = img?.getAttribute("src") || "";
+            const src = toSafeUrl(img?.getAttribute("src") || "", {
+              allowRelative: true,
+              allowMailto: false,
+              allowTel: false,
+            });
+            if (!src) return null;
             const alt = img?.getAttribute("alt") || "";
             return (
               <figure key={index} className="my-8 rounded-2xl overflow-hidden border border-[#E6DED3] bg-white shadow-sm">
@@ -236,10 +293,11 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
 
           // Generic div/other element fallback
           return (
-            <div
+            <SafeHtmlBlock
               key={index}
+              tag="div"
               className="editorial-prose mb-6"
-              dangerouslySetInnerHTML={{ __html: node.outerHTML }}
+              html={node.outerHTML}
             />
           );
         }
@@ -249,9 +307,10 @@ const HTMLRenderer = ({ html, isFirstBlock = false }) => {
     } catch (e) {
       console.warn("Error parsing HTML content in RichTextRenderer:", e);
       return (
-        <div
+        <SafeHtmlBlock
+          tag="div"
           className="editorial-prose"
-          dangerouslySetInnerHTML={{ __html: html }}
+          html={html}
         />
       );
     }

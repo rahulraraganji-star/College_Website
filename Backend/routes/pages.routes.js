@@ -126,7 +126,7 @@ router.delete(
 router.patch(
   "/:id/publish",
   requireAuth,
-  requirePermission("pages.edit"),
+  requirePermission("pages.publish"),
   requirePageAccessFromPage,
   togglePublishPage
 );

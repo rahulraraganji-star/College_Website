@@ -9,6 +9,13 @@ import {
   validateGrantedPermissions,
   validateGrantedScopes,
 } from "../utils/authorization.js";
+import {
+  escapeRegex,
+  validateEmailFormat,
+  validateStrongPassword,
+} from "../utils/security.js";
+
+const VALID_USER_STATUSES = new Set(["active", "suspended", "disabled", "inactive"]);
 
 /* ==========================================
    CREATE USER
@@ -32,31 +39,46 @@ export const createUser = async (req, res) => {
        BASIC VALIDATION
     ------------------------------------------ */
 
-    if (!name?.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         success: false,
         message: "Name is required.",
       });
     }
 
-    if (!email?.trim()) {
+    if (typeof email !== "string" || !validateEmailFormat(email)) {
       return res.status(400).json({
         success: false,
-        message: "Email is required.",
+        message: "A valid email address is required.",
       });
     }
 
-    if (!password) {
+    if (typeof password !== "string" || !password) {
       return res.status(400).json({
         success: false,
         message: "Password is required.",
       });
     }
 
-    if (password.length < 8) {
+    const pwCheck = validateStrongPassword(password);
+    if (!pwCheck.valid) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 8 characters.",
+        message: pwCheck.message,
+      });
+    }
+
+    if (!VALID_USER_STATUSES.has(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account status.",
+      });
+    }
+
+    if (!Array.isArray(permissions) || !Array.isArray(allowedPages)) {
+      return res.status(400).json({
+        success: false,
+        message: "Permissions and allowedPages must be arrays.",
       });
     }
 
@@ -163,10 +185,10 @@ export const createUser = async (req, res) => {
       passwordHash,
       role: resolvedRole,
       roleId: roleId || null,
-      department: department?.trim() || null,
+      department: typeof department === "string" ? department.trim() || null : null,
       permissions: resolvedPermissions,
       allowedPages: resolvedAllowedPages,
-      contentAccess,
+      contentAccess: Array.isArray(contentAccess) ? contentAccess : [],
       status,
       emailVerified: false,
       tokenVersion: 0,
@@ -236,11 +258,14 @@ export const getUsers = async (req, res) => {
 
     const filter = {};
 
-    if (q.trim()) {
-      filter.$or = [
-        { name: { $regex: q.trim(), $options: "i" } },
-        { email: { $regex: q.trim(), $options: "i" } },
-      ];
+    if (typeof q === "string" && q.trim()) {
+      const safeQ = escapeRegex(q);
+      if (safeQ) {
+        filter.$or = [
+          { name: { $regex: safeQ, $options: "i" } },
+          { email: { $regex: safeQ, $options: "i" } },
+        ];
+      }
     }
 
     if (role.trim()) {
@@ -365,9 +390,23 @@ export const updateUser = async (req, res) => {
       role: user.role,
     };
 
-    if (name) user.name = name.trim();
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Name must be a non-empty string.",
+        });
+      }
+      user.name = name.trim();
+    }
 
-    if (email) {
+    if (email !== undefined) {
+      if (typeof email !== "string" || !validateEmailFormat(email)) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid email address is required.",
+        });
+      }
       const normalizedEmail = email.toLowerCase().trim();
       const duplicate = await User.findOne({
         email: normalizedEmail,
@@ -381,14 +420,23 @@ export const updateUser = async (req, res) => {
         });
       }
 
+      if (normalizedEmail !== user.email) {
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
+      }
       user.email = normalizedEmail;
     }
 
     if (department !== undefined) {
-      user.department = department?.trim() || null;
+      user.department = typeof department === "string" ? department.trim() || null : null;
     }
 
-    if (status) {
+    if (status !== undefined) {
+      if (!VALID_USER_STATUSES.has(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid account status.",
+        });
+      }
       // If status changed to non-active, invalidate active sessions
       if (status !== user.status && status !== "active") {
         user.tokenVersion = (user.tokenVersion || 0) + 1;
@@ -711,10 +759,19 @@ export const resetUserPassword = async (req, res) => {
       });
     }
 
-    // Generate secure temporary password if not provided
-    const generatedPassword = newPassword && newPassword.length >= 8
-      ? newPassword
-      : `College@${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    let generatedPassword;
+    if (newPassword !== undefined && newPassword !== "") {
+      const pwCheck = validateStrongPassword(newPassword);
+      if (!pwCheck.valid) {
+        return res.status(400).json({
+          success: false,
+          message: pwCheck.message,
+        });
+      }
+      generatedPassword = newPassword;
+    } else {
+      generatedPassword = `College@${crypto.randomBytes(6).toString("hex").toUpperCase()}1a`;
+    }
 
     const passwordHash = await bcrypt.hash(generatedPassword, 12);
     user.passwordHash = passwordHash;

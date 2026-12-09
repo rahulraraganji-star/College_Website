@@ -4,6 +4,7 @@ import {
   FaXTwitter,
   FaWhatsapp,
 } from "react-icons/fa6";
+import { toSafeEmbedUrl, toSafeUrl } from "../utils/safeUrl";
 
 const iconMap = {
   FaFacebookF,
@@ -57,8 +58,16 @@ export default function Footer({ data }) {
               ))}
 
               <div className="mt-3 flex gap-4">
-                <a href={`tel:${data.phone}`}>{data.phone}</a>
-                <a href={`mailto:${data.email}`}>{data.email}</a>
+                {data.phone && (
+                  <a href={toSafeUrl(`tel:${data.phone}`, { allowRelative: false, allowMailto: false, allowTel: true }) || "#"}>
+                    {data.phone}
+                  </a>
+                )}
+                {data.email && (
+                  <a href={toSafeUrl(`mailto:${data.email}`, { allowRelative: false, allowMailto: true, allowTel: false }) || "#"}>
+                    {data.email}
+                  </a>
+                )}
               </div>
 
             </div>
@@ -72,7 +81,7 @@ export default function Footer({ data }) {
             <ul className="mt-4 space-y-2">
               {data.quickLinks?.map((link, i) => (
                 <li key={i}>
-                  <a href={link.url}>{link.name}</a>
+                  <a href={toSafeUrl(link.url) || "#"}>{link.name}</a>
                 </li>
               ))}
             </ul>
@@ -85,7 +94,7 @@ export default function Footer({ data }) {
             <ul className="mt-4 space-y-2">
               {data.supportLinks?.map((link, i) => (
                 <li key={i}>
-                  <a href={link.url}>{link.name}</a>
+                  <a href={toSafeUrl(link.url) || "#"}>{link.name}</a>
                 </li>
               ))}
             </ul>
@@ -94,19 +103,31 @@ export default function Footer({ data }) {
           {/* MAP + SOCIAL */}
           <div className="lg:col-span-3">
 
-            <iframe
-              src={data.mapEmbedUrl}
-              className="w-full h-40"
-              loading="lazy"
-            />
+            {toSafeEmbedUrl(data.mapEmbedUrl) && (
+              <iframe
+                src={toSafeEmbedUrl(data.mapEmbedUrl)}
+                title="College Location Map"
+                sandbox="allow-scripts allow-same-origin"
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="w-full h-40"
+                loading="lazy"
+              />
+            )}
 
             <div className="mt-4 flex gap-2">
 
               {data.socials?.map((s, i) => {
                 const Icon = iconMap[s.icon];
+                const safeSocialUrl = toSafeUrl(s.url, { allowRelative: false, allowMailto: false, allowTel: false });
+                if (!safeSocialUrl) return null;
 
                 return (
-                  <a key={i} href={s.url}>
+                  <a
+                    key={i}
+                    href={safeSocialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {Icon && <Icon />}
                   </a>
                 );

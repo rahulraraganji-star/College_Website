@@ -3,6 +3,7 @@ import NavigationItem from "../models/NavigationItem.js";
 import OrganogramNode from "../models/OrganogramNode.js";
 import { clearOrganogramCache } from "../controllers/organogram.controller.js";
 import { clearServerPageCache } from "../controllers/pages.controller.js";
+import { sanitizeContentTree } from "../utils/security.js";
 
 
 /* ==========================================
@@ -16,6 +17,16 @@ const sanitizeData = (data = {}) => {
   delete clean.__v;
   delete clean.createdAt;
   delete clean.updatedAt;
+
+  if (clean.sections && typeof clean.sections === "object") {
+    clean.sections = sanitizeContentTree(clean.sections);
+  }
+  if (clean.courseData && typeof clean.courseData === "object") {
+    clean.courseData = sanitizeContentTree(clean.courseData);
+  }
+  if (Array.isArray(clean.content)) {
+    clean.content = sanitizeContentTree(clean.content);
+  }
 
   return clean;
 };
@@ -99,9 +110,11 @@ const applyHomeChange = async (approval) => {
     ? home.sections.toObject()
     : home.sections || {};
 
+  const sanitizedSections = sanitizeContentTree(after.sections);
+
   const mergedSections = {
     ...existingSections,
-    ...after.sections,
+    ...sanitizedSections,
   };
 
   const updatedHome = await Page.findByIdAndUpdate(
@@ -194,6 +207,12 @@ const applyPageChange = async (approval) => {
 
     const pageData =
       sanitizeData(after);
+
+    if (approval.submittedByRole === "department_editor") {
+      delete pageData.slug;
+      delete pageData.parentSlug;
+      delete pageData.isPublished;
+    }
 
 
     const updatedPage =

@@ -68,10 +68,13 @@ export const requireAuth = async (req, res, next) => {
        ACCOUNT STATUS
     ========================================== */
 
-    if (user.status !== "active") {
+    if (
+      user.status !== "active" ||
+      (user.role !== "super_admin" && user.roleId && user.roleId.isActive === false)
+    ) {
       return res.status(403).json({
         success: false,
-        message: "Your account is not active.",
+        message: "Your account or assigned role is not active.",
       });
     }
 
@@ -100,11 +103,9 @@ export const requireAuth = async (req, res, next) => {
       const userPages = user.allowedPages || [];
       const rolePages = user.roleId?.allowedPages || [];
 
-      effectivePermissions =
-        user.roleId ? (rolePerms.length > 0 ? rolePerms : userPerms) : userPerms;
+      effectivePermissions = user.roleId ? rolePerms : userPerms;
 
-      effectiveAllowedPages =
-        user.roleId ? (rolePages.length > 0 ? rolePages : userPages) : userPages;
+      effectiveAllowedPages = user.roleId ? rolePages : userPages;
     }
 
     // Attach everything to req for downstream middleware

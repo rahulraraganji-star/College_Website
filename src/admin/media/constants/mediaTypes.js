@@ -13,7 +13,7 @@ export const ACCEPTED_IMAGE_TYPES = [
   "image/png",
   "image/webp",
   "image/gif",
-  "image/svg+xml",
+  "image/avif",
 ];
 
 export const ACCEPTED_DOCUMENT_TYPES = [

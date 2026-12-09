@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import "./courses.css";
+import { toSafeUrl } from "../../utils/safeUrl";
 
 const CoursesTemplate = ({ data, onBack }) => {
   const course = data?.courseData || {};
@@ -17,11 +18,14 @@ const CoursesTemplate = ({ data, onBack }) => {
     general.syllabusPdf ||
     data?.curriculumPdf ||
     "";
-  const curriculumPdf =
+  const rawPdfValue =
     (typeof rawCurriculumPdf === "object" ? rawCurriculumPdf?.url : rawCurriculumPdf) || "";
-  const hasPdf = Boolean(
-    curriculumPdf && typeof curriculumPdf === "string" && curriculumPdf.trim().length > 0
-  );
+  const curriculumPdf = toSafeUrl(rawPdfValue, {
+    allowRelative: true,
+    allowMailto: false,
+    allowTel: false,
+  });
+  const hasPdf = Boolean(curriculumPdf);
 
   // Filter out any years that don't have at least one subject
   const validYears = (curriculum || []).filter(
@@ -455,13 +459,16 @@ const CoursesTemplate = ({ data, onBack }) => {
                                     const subKey = `${yIdx}-${sIdx}-${subIdx}`;
                                     const isSubOpen = Boolean(openSubjects[subKey]);
                                     const syllabusList = sub.syllabus || [];
-                                    const pdfUrl =
+                                    const rawSubPdf =
                                       (typeof sub.syllabusPdf === "object"
                                         ? sub.syllabusPdf?.url
                                         : sub.syllabusPdf) || "";
-                                    const hasSubPdf = Boolean(
-                                      pdfUrl && typeof pdfUrl === "string" && pdfUrl.trim().length > 0
-                                    );
+                                    const pdfUrl = toSafeUrl(rawSubPdf, {
+                                      allowRelative: true,
+                                      allowMailto: false,
+                                      allowTel: false,
+                                    });
+                                    const hasSubPdf = Boolean(pdfUrl);
                                     const hasSubUnits =
                                       Array.isArray(syllabusList) && syllabusList.length > 0;
 

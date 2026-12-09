@@ -3,6 +3,53 @@ import jwt from "jsonwebtoken";
 
 import User from "../models/User.js";
 import { createAuditLog } from "../services/auditService.js";
+import {
+  validateEmailFormat,
+  validateStrongPassword,
+} from "../utils/security.js";
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILED_LOGINS_PER_EMAIL = 10;
+const failedLoginTracker = new Map();
+
+const getAuthCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  maxAge: 24 * 60 * 60 * 1000,
+  path: "/",
+});
+
+const getTrackerEntry = (key) => {
+  const now = Date.now();
+  const entry = failedLoginTracker.get(key);
+  if (!entry || now - entry.windowStart > LOGIN_WINDOW_MS) {
+    return null;
+  }
+  return entry;
+};
+
+const isLoginTemporarilyLocked = (key) => {
+  const entry = getTrackerEntry(key);
+  return Boolean(entry && entry.count >= MAX_FAILED_LOGINS_PER_EMAIL);
+};
+
+const recordFailedLogin = (key) => {
+  const now = Date.now();
+  if (failedLoginTracker.size > 5000) {
+    failedLoginTracker.clear();
+  }
+  const existing = getTrackerEntry(key);
+  if (!existing) {
+    failedLoginTracker.set(key, { count: 1, windowStart: now });
+  } else {
+    existing.count += 1;
+  }
+};
+
+const clearLoginFailures = (key) => {
+  failedLoginTracker.delete(key);
+};
 
 // ==========================================
 // CREATE AUTH TOKEN
@@ -34,10 +81,19 @@ export const login = async (req, res) => {
     // Validate input
     // ------------------------------------------
 
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       return res.status(400).json({
         success: false,
         message: "Email and password are required.",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    if (isLoginTemporarilyLocked(normalizedEmail)) {
+      return res.status(429).json({
+        success: false,
+        message: "Too many failed login attempts for this account. Please try again in 15 minutes.",
       });
     }
 
@@ -46,10 +102,11 @@ export const login = async (req, res) => {
     // ------------------------------------------
 
     const user = await User.findOne({
-      email: email.toLowerCase().trim(),
-    });
+      email: normalizedEmail,
+    }).populate("roleId", "isActive");
 
     if (!user) {
+      recordFailedLogin(normalizedEmail);
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
@@ -57,18 +114,7 @@ export const login = async (req, res) => {
     }
 
     // ------------------------------------------
-    // Check account status
-    // ------------------------------------------
-
-    if (user.status !== "active") {
-      return res.status(403).json({
-        success: false,
-        message: "Your account is not active.",
-      });
-    }
-
-    // ------------------------------------------
-    // Check password
+    // Check password before exposing account status
     // ------------------------------------------
 
     const passwordMatches = await bcrypt.compare(
@@ -77,11 +123,28 @@ export const login = async (req, res) => {
     );
 
     if (!passwordMatches) {
+      recordFailedLogin(normalizedEmail);
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
       });
     }
+
+    // ------------------------------------------
+    // Check account & role status
+    // ------------------------------------------
+
+    if (
+      user.status !== "active" ||
+      (user.role !== "super_admin" && user.roleId && user.roleId.isActive === false)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account is not active.",
+      });
+    }
+
+    clearLoginFailures(normalizedEmail);
 
     // ------------------------------------------
     // Create JWT
@@ -100,16 +163,7 @@ export const login = async (req, res) => {
     // Set HTTP-only cookie
     // ------------------------------------------
 
-    res.cookie("cms_token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite:
-        process.env.NODE_ENV === "production"
-          ? "none"
-          : "lax",
-      maxAge: 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    res.cookie("cms_token", token, getAuthCookieOptions());
 
     // ------------------------------------------
     // Response
@@ -143,15 +197,10 @@ export const login = async (req, res) => {
 
 export const logout = async (req, res) => {
   try {
-    res.clearCookie("cms_token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite:
-        process.env.NODE_ENV === "production"
-          ? "none"
-          : "lax",
-      path: "/",
-    });
+    const cookieOpts = getAuthCookieOptions();
+    delete cookieOpts.maxAge;
+    res.clearCookie("cms_token", cookieOpts);
+    res.set("Clear-Site-Data", '"cookies", "storage", "cache"');
 
     return res.status(200).json({
       success: true,
@@ -187,7 +236,10 @@ export const getMe = async (req, res) => {
       });
     }
 
-    if (user.status !== "active") {
+    if (
+      user.status !== "active" ||
+      (user.role !== "super_admin" && user.roleId && user.roleId.isActive === false)
+    ) {
       return res.status(403).json({
         success: false,
         message: "Your account is not active.",
@@ -211,8 +263,8 @@ export const getMe = async (req, res) => {
       const userPages   = user.allowedPages   || [];
       const rolePages   = user.roleId?.allowedPages   || [];
 
-      effectivePermissions  = user.roleId ? (rolePerms.length > 0 ? rolePerms : userPerms) : userPerms;
-      effectiveAllowedPages = user.roleId ? (rolePages.length > 0 ? rolePages : userPages) : userPages;
+      effectivePermissions  = user.roleId ? rolePerms : userPerms;
+      effectiveAllowedPages = user.roleId ? rolePages : userPages;
     }
 
     return res.status(200).json({
@@ -257,7 +309,14 @@ export const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword, confirmPassword } = req.body;
 
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string" ||
+      typeof confirmPassword !== "string" ||
+      !currentPassword ||
+      !newPassword ||
+      !confirmPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: "Current password, new password, and confirmation are required.",
@@ -271,10 +330,11 @@ export const changePassword = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 8) {
+    const pwCheck = validateStrongPassword(newPassword);
+    if (!pwCheck.valid) {
       return res.status(400).json({
         success: false,
-        message: "New password must be at least 8 characters long.",
+        message: pwCheck.message,
       });
     }
 
@@ -306,13 +366,7 @@ export const changePassword = async (req, res) => {
     // Issue new JWT token with updated tokenVersion
     const newToken = createToken(user);
 
-    res.cookie("cms_token", newToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    res.cookie("cms_token", newToken, getAuthCookieOptions());
 
     // Create Audit Log (never recording passwords or hashes)
     await createAuditLog({
@@ -349,9 +403,16 @@ export const changePassword = async (req, res) => {
 
 export const updateEmail = async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email, currentPassword } = req.body;
 
-    if (!email || !email.trim()) {
+    if (typeof currentPassword !== "string" || !currentPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password is required to update email address.",
+      });
+    }
+
+    if (typeof email !== "string" || !email.trim()) {
       return res.status(400).json({
         success: false,
         message: "Valid email address is required.",
@@ -360,9 +421,7 @@ export const updateEmail = async (req, res) => {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Basic email validation regex
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
+    if (!validateEmailFormat(normalizedEmail)) {
       return res.status(400).json({
         success: false,
         message: "Please provide a valid email format.",
@@ -374,6 +433,14 @@ export const updateEmail = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "User not found.",
+      });
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matches) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
       });
     }
 
@@ -399,7 +466,11 @@ export const updateEmail = async (req, res) => {
 
     const oldEmail = user.email;
     user.email = normalizedEmail;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
+
+    const newToken = createToken(user);
+    res.cookie("cms_token", newToken, getAuthCookieOptions());
 
     // Audit log
     await createAuditLog({

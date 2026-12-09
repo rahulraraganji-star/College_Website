@@ -38,6 +38,22 @@ const FacultyCard = ({ member }) => {
     member?.awards?.trim()
   );
 
+  const handleEmailClick = (e) => {
+    e.stopPropagation();
+    const cleaned = String(email || "").replace(/[\r\n]/g, "").trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      window.location.href = `mailto:${cleaned}`;
+    }
+  };
+
+  const handlePhoneClick = (e) => {
+    e.stopPropagation();
+    const cleaned = String(phone || "").replace(/[^+\d\s()-]/g, "").trim();
+    if (cleaned) {
+      window.location.href = `tel:${cleaned}`;
+    }
+  };
+
   return (
     <>
       <article
@@ -161,10 +177,7 @@ const FacultyCard = ({ member }) => {
               <p
                 className="faculty-contact-row"
                 title={email}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.location.href = `mailto:${email}`;
-                }}
+                onClick={handleEmailClick}
               >
                 <svg
                   className="faculty-contact-svg"
@@ -185,10 +198,7 @@ const FacultyCard = ({ member }) => {
               <p
                 className="faculty-contact-row"
                 title={phone}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.location.href = `tel:${phone}`;
-                }}
+                onClick={handlePhoneClick}
               >
                 <svg
                   className="faculty-contact-svg"

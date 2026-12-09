@@ -10,8 +10,17 @@ const createTestUser = async () => {
   try {
     await connectDB();
 
+    const email = (process.env.TEST_USER_EMAIL || "").toLowerCase().trim();
+    const password = process.env.TEST_USER_PASSWORD || "";
+
+    if (!email || password.length < 12) {
+      throw new Error(
+        "Set TEST_USER_EMAIL and TEST_USER_PASSWORD (>= 12 chars) in your environment before running createTestUser.js."
+      );
+    }
+
     const existingUser = await User.findOne({
-      email: "library@example.com",
+      email,
     });
 
     if (existingUser) {
@@ -20,13 +29,13 @@ const createTestUser = async () => {
     }
 
     const passwordHash = await bcrypt.hash(
-      "123456",
+      password,
       12
     );
 
     const user = await User.create({
       name: "Library Staff",
-      email: "library@example.com",
+      email,
       passwordHash,
 
       role: "department_editor",

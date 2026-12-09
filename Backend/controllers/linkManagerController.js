@@ -13,6 +13,29 @@ import {
   validateDestination,
 } from "../utils/urlNormalizer.js";
 import { createAuditLog } from "../services/auditService.js";
+import {
+  escapeRegex,
+  isReservedSystemPath,
+  setSafeUploadHeaders,
+} from "../utils/security.js";
+
+const UPLOADS_ROOT = path.resolve(process.cwd(), "uploads");
+
+const resolveSafeUploadFilePath = (fileUrl) => {
+  if (typeof fileUrl !== "string" || !fileUrl) return null;
+  const rel = fileUrl.replace(/^\/+/, "");
+  const resolved = path.resolve(process.cwd(), rel);
+  if (
+    resolved !== UPLOADS_ROOT &&
+    !resolved.startsWith(`${UPLOADS_ROOT}${path.sep}`)
+  ) {
+    return null;
+  }
+  return resolved;
+};
+
+const isAdminActor = (user) =>
+  ["super_admin", "admin"].includes(user?.role);
 
 /* ==========================================================
    REDIRECT CONTROLLERS
@@ -33,12 +56,15 @@ export const getRedirects = async (req, res) => {
 
     // Search query
     if (q && q.trim()) {
-      const searchRegex = new RegExp(q.trim(), "i");
-      query.$or = [
-        { sourcePath: searchRegex },
-        { destination: searchRegex },
-        { description: searchRegex },
-      ];
+      const safeQ = escapeRegex(q);
+      if (safeQ) {
+        const searchRegex = new RegExp(safeQ, "i");
+        query.$or = [
+          { sourcePath: searchRegex },
+          { destination: searchRegex },
+          { description: searchRegex },
+        ];
+      }
     }
 
     // Status filter
@@ -135,6 +161,13 @@ export const createRedirect = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: destValidation.error,
+      });
+    }
+
+    if (destValidation.isExternal && !isAdminActor(req.authUser)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only administrators can create redirects to external domains.",
       });
     }
 
@@ -256,6 +289,12 @@ export const updateRedirect = async (req, res) => {
         return res.status(400).json({
           success: false,
           message: destValidation.error,
+        });
+      }
+      if (destValidation.isExternal && !isAdminActor(req.authUser)) {
+        return res.status(403).json({
+          success: false,
+          message: "Only administrators can configure redirects to external domains.",
         });
       }
       normalizedDest = destValidation.normalized;
@@ -453,20 +492,23 @@ export const getFileMappings = async (req, res) => {
 
     // Search query
     if (q && q.trim()) {
-      const searchRegex = new RegExp(q.trim(), "i");
+      const safeQ = escapeRegex(q);
+      if (safeQ) {
+        const searchRegex = new RegExp(safeQ, "i");
 
-      // Also search in matching media items by originalName or filename
-      const matchingMedia = await Media.find({
-        $or: [{ originalName: searchRegex }, { filename: searchRegex }],
-      }).select("_id").lean();
+        // Also search in matching media items by originalName or filename
+        const matchingMedia = await Media.find({
+          $or: [{ originalName: searchRegex }, { filename: searchRegex }],
+        }).select("_id").lean();
 
-      const mediaIds = matchingMedia.map((m) => m._id);
+        const mediaIds = matchingMedia.map((m) => m._id);
 
-      query.$or = [
-        { legacyPath: searchRegex },
-        { description: searchRegex },
-        { documentId: { $in: mediaIds } },
-      ];
+        query.$or = [
+          { legacyPath: searchRegex },
+          { description: searchRegex },
+          { documentId: { $in: mediaIds } },
+        ];
+      }
     }
 
     // Status filter
@@ -904,20 +946,28 @@ export const handleLegacyRequest = async (req, res, next) => {
       return next();
     }
 
+    if (isReservedSystemPath(req.path)) {
+      return next();
+    }
+
     const resolution = await resolveLegacyPath(req.path, { trackHit: true });
 
     if (resolution.found && resolution.valid) {
       if (resolution.type === "file") {
-        // Stream / send file directly if it exists on disk
-        if (resolution.physicalFilePath && fs.existsSync(resolution.physicalFilePath)) {
-          return res.sendFile(resolution.physicalFilePath);
+        const safeFilePath = resolveSafeUploadFilePath(resolution.fileUrl);
+        if (safeFilePath && fs.existsSync(safeFilePath)) {
+          setSafeUploadHeaders(res, safeFilePath);
+          return res.sendFile(safeFilePath);
         }
-        // Otherwise redirect to media URL
         return res.redirect(302, resolution.fileUrl);
       }
 
       if (resolution.type === "redirect") {
-        return res.redirect(resolution.statusCode || 301, resolution.destination);
+        const destCheck = validateDestination(resolution.destination);
+        if (!destCheck.valid) {
+          return next();
+        }
+        return res.redirect(resolution.statusCode || 301, destCheck.normalized);
       }
     }
 
@@ -944,6 +994,7 @@ export const legacyResolveEndpoint = async (req, res, next) => {
         rawPath = parsed.replace(/^\/legacy-resolve\/?/i, "");
       }
     }
+    rawPath = String(rawPath || "");
     if (!rawPath.startsWith("/")) {
       rawPath = `/${rawPath}`;
     }
@@ -952,14 +1003,20 @@ export const legacyResolveEndpoint = async (req, res, next) => {
 
     if (resolution.found && resolution.valid) {
       if (resolution.type === "file") {
-        if (resolution.physicalFilePath && fs.existsSync(resolution.physicalFilePath)) {
-          return res.sendFile(resolution.physicalFilePath);
+        const safeFilePath = resolveSafeUploadFilePath(resolution.fileUrl);
+        if (safeFilePath && fs.existsSync(safeFilePath)) {
+          setSafeUploadHeaders(res, safeFilePath);
+          return res.sendFile(safeFilePath);
         }
         return res.redirect(302, resolution.fileUrl);
       }
 
       if (resolution.type === "redirect") {
-        return res.redirect(resolution.statusCode || 301, resolution.destination);
+        const destCheck = validateDestination(resolution.destination);
+        if (!destCheck.valid) {
+          return res.status(400).type("text/plain; charset=utf-8").send("Unsafe redirect target.");
+        }
+        return res.redirect(resolution.statusCode || 301, destCheck.normalized);
       }
     }
 
@@ -971,7 +1028,11 @@ export const legacyResolveEndpoint = async (req, res, next) => {
       });
     }
 
-    return res.status(404).send(`Legacy URL "${rawPath}" was not found in the Link Manager.`);
+    const displayPath = resolution?.normalizedPath || rawPath.slice(0, 200);
+    return res
+      .status(404)
+      .type("text/plain; charset=utf-8")
+      .send(`Legacy URL "${displayPath}" was not found in the Link Manager.`);
   } catch (error) {
     console.error("LEGACY RESOLVE ENDPOINT ERROR:", error);
     return res.status(500).json({

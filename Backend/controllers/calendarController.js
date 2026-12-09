@@ -134,7 +134,7 @@ export const getCalendarEvents = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch calendar events.",
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
@@ -212,7 +212,7 @@ export const createCalendarEvent = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to create calendar event.",
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
@@ -265,7 +265,7 @@ export const updateCalendarEvent = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update calendar event.",
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
@@ -312,7 +312,7 @@ export const deleteCalendarEvent = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to delete calendar event.",
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };

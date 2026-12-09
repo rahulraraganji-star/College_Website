@@ -1,4 +1,5 @@
 import AuditLog from "../models/AuditLog.js";
+import { escapeRegex } from "../utils/security.js";
 
 
 /* ==========================================
@@ -29,21 +30,33 @@ export const getAuditLogs = async (req, res) => {
     }
 
     if (action.trim()) {
-      filter.action = { $regex: action.trim(), $options: "i" };
+      const safeAction = escapeRegex(action);
+      if (safeAction) {
+        filter.action = { $regex: safeAction, $options: "i" };
+      }
     }
 
     if (dateFrom || dateTo) {
       filter.createdAt = {};
 
       if (dateFrom) {
-        filter.createdAt.$gte = new Date(dateFrom);
+        const from = new Date(dateFrom);
+        if (!Number.isNaN(from.getTime())) {
+          filter.createdAt.$gte = from;
+        }
       }
 
       if (dateTo) {
         // Include the full dateTo day
         const to = new Date(dateTo);
-        to.setHours(23, 59, 59, 999);
-        filter.createdAt.$lte = to;
+        if (!Number.isNaN(to.getTime())) {
+          to.setHours(23, 59, 59, 999);
+          filter.createdAt.$lte = to;
+        }
+      }
+
+      if (Object.keys(filter.createdAt).length === 0) {
+        delete filter.createdAt;
       }
     }
 

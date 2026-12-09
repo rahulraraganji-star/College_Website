@@ -246,6 +246,15 @@ const EditPage = () => {
         throw new Error(data.message || "Failed to delete page");
       }
 
+      if (data?.approvalRequired) {
+        showToast(
+          "info",
+          data.message || "Page deletion submitted for Admin approval."
+        );
+        setIsDeleting(false);
+        return;
+      }
+
       navigate("/admin/pages");
     } catch (error) {
       console.error(error);

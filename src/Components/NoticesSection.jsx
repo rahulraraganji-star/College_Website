@@ -1,4 +1,5 @@
 import * as Icons from "lucide-react";
+import { toSafeUrl } from "../utils/safeUrl";
 
 const STATUS_STYLES = {
   NEW: "bg-[#EEF5E9] text-[#58734F] border-[#D2E3C9]",
@@ -89,7 +90,7 @@ const getFileType = (file) => {
 };
 
 const NoticeFile = ({ file }) => {
-  const fileUrl = getFileUrl(file);
+  const fileUrl = toSafeUrl(getFileUrl(file));
 
   if (!fileUrl) return null;
 
@@ -231,9 +232,9 @@ const NoticeItem = ({ notice }) => {
       {file && <NoticeFile file={file} />}
 
       {/* WEB LINK */}
-      {linkUrl && (
+      {toSafeUrl(linkUrl) && (
         <a
-          href={linkUrl}
+          href={toSafeUrl(linkUrl)}
           target="_blank"
           rel="noopener noreferrer"
           className="
@@ -328,9 +329,9 @@ const NoticeColumn = ({ card, notices }) => {
             </h2>
 
             {/* Dynamic VIEW ALL link */}
-            {card?.viewAllUrl ? (
+            {toSafeUrl(card?.viewAllUrl) ? (
               <a
-                href={card.viewAllUrl}
+                href={toSafeUrl(card.viewAllUrl)}
                 className="
                   mt-1.5
                   inline-block

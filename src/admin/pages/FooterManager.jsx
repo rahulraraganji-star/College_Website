@@ -847,20 +847,30 @@ const FooterManager = () => {
 
                 {/* Map & Socials */}
                 <div className="border-t border-neutral-900 pt-3 space-y-3">
-                  {formData.mapEmbedUrl ? (
-                    <div className="w-full h-28 rounded-lg overflow-hidden border border-neutral-800 bg-neutral-950">
-                      <iframe
-                        src={formData.mapEmbedUrl}
-                        className="w-full h-full border-0 pointer-events-none opacity-80"
-                        title="Map Preview"
-                        loading="lazy"
-                      />
-                    </div>
-                  ) : (
-                    <div className="w-full h-16 rounded-lg border border-dashed border-neutral-800 flex items-center justify-center text-[10px] text-neutral-500">
-                      No Google Map URL provided
-                    </div>
-                  )}
+                  {(() => {
+                    const url = (formData.mapEmbedUrl || "").trim();
+                    let isValidHttps = false;
+                    try {
+                      isValidHttps = Boolean(url && new URL(url).protocol === "https:");
+                    } catch {
+                      isValidHttps = false;
+                    }
+                    return isValidHttps ? (
+                      <div className="w-full h-28 rounded-lg overflow-hidden border border-neutral-800 bg-neutral-950">
+                        <iframe
+                          src={url}
+                          className="w-full h-full border-0 pointer-events-none opacity-80"
+                          title="Map Preview"
+                          sandbox="allow-scripts allow-same-origin"
+                          loading="lazy"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-full h-16 rounded-lg border border-dashed border-neutral-800 flex items-center justify-center text-[10px] text-neutral-500">
+                        {url ? "Invalid embed URL (must be https://)" : "No Google Map URL provided"}
+                      </div>
+                    );
+                  })()}
 
                   {/* Social Icons */}
                   <div className="flex items-center gap-2 pt-1">

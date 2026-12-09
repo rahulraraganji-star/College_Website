@@ -145,6 +145,18 @@ const CreatePage = () => {
         return;
       }
 
+      if (data?.approvalRequired) {
+        setSaveStatus("saved");
+        showToast(
+          "info",
+          data.message || "Your new page has been submitted for Admin approval."
+        );
+        setTimeout(() => {
+          navigate("/admin/workspace", { replace: true });
+        }, 1400);
+        return;
+      }
+
       setSaveStatus("saved");
       showToast("success", "Page created successfully!");
 

@@ -435,15 +435,21 @@ export const updateRole = async (req, res) => {
        SYNC ASSIGNED USERS
     ------------------------------------------ */
 
-    if (permissions !== undefined || allowedPages !== undefined) {
-      await User.updateMany(
-        { roleId: role._id },
-        {
-          ...(permissions !== undefined && { permissions: role.permissions }),
-          ...(allowedPages !== undefined && { allowedPages: role.allowedPages }),
-          $inc: { tokenVersion: 1 },
-        }
-      );
+    if (
+      permissions !== undefined ||
+      allowedPages !== undefined ||
+      isActive !== undefined
+    ) {
+      const userUpdate = {
+        $inc: { tokenVersion: 1 },
+      };
+      if (permissions !== undefined) {
+        userUpdate.permissions = role.permissions;
+      }
+      if (allowedPages !== undefined) {
+        userUpdate.allowedPages = role.allowedPages;
+      }
+      await User.updateMany({ roleId: role._id }, userUpdate);
     }
 
     /* ------------------------------------------

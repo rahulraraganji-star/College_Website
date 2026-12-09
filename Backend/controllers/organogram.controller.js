@@ -267,7 +267,10 @@ export const createOrganogramNode = async (req, res) => {
     console.error("CREATE NODE ERROR:", error);
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to create organogram position.",
+      message:
+        process.env.NODE_ENV === "development"
+          ? error.message || "Failed to create organogram position."
+          : "Failed to create organogram position.",
     });
   }
 };
@@ -407,7 +410,10 @@ export const updateOrganogramNode = async (req, res) => {
     console.error("UPDATE NODE ERROR:", error);
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to update organogram position.",
+      message:
+        process.env.NODE_ENV === "development"
+          ? error.message || "Failed to update organogram position."
+          : "Failed to update organogram position.",
     });
   }
 };
@@ -504,7 +510,10 @@ export const deleteOrganogramNode = async (req, res) => {
     console.error("DELETE NODE ERROR:", error);
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to delete organogram position.",
+      message:
+        process.env.NODE_ENV === "development"
+          ? error.message || "Failed to delete organogram position."
+          : "Failed to delete organogram position.",
     });
   }
 };

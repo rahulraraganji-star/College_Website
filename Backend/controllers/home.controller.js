@@ -1,6 +1,7 @@
 import Page from "../models/page.js";
 import { createApprovalRequest } from "../services/approvalService.js";
 import { clearServerPageCache } from "./pages.controller.js";
+import { sanitizeContentTree } from "../utils/security.js";
 
 
 // In-Memory Fast Cache for Home Page
@@ -169,34 +170,22 @@ export const updateHome = async (req, res) => {
        filterHomeSections are present here.
     ------------------------------------------ */
 
+    const sanitizedIncoming = sanitizeContentTree(incomingSections);
+
     const mergedSections = {
       ...existingSections,
-      ...incomingSections,
+      ...sanitizedIncoming,
     };
 
     /* ------------------------------------------
        DIRECT PUBLISH CHECK
     ------------------------------------------ */
 
-    console.log("========== HOME AUTH DEBUG ==========");
-
-    console.log("USER ID:", req.authUser?._id);
-    console.log("USER NAME:", req.authUser?.name);
-    console.log("USER ROLE:", req.authUser?.role);
-    console.log("ROLE ID:", req.authUser?.roleId);
-    console.log("PERMISSIONS:", req.authUser?.permissions);
-    console.log("ALLOWED PAGES:", req.authUser?.allowedPages);
-
     const canPublishDirectly =
       req.authUser.role === "super_admin" ||
-      req.authUser.role === "admin";
-
-    console.log(
-      "CAN PUBLISH DIRECTLY:",
-      canPublishDirectly
-    );
-
-    console.log("====================================");
+      req.authUser.role === "admin" ||
+      (Array.isArray(req.authUser.permissions) &&
+        req.authUser.permissions.includes("pages.publish"));
 
     /* ==========================================
        APPROVAL REQUIRED
@@ -233,11 +222,6 @@ export const updateHome = async (req, res) => {
 
           after,
         });
-
-      console.log(
-        "APPROVAL CREATED:",
-        approvalRequest._id
-      );
 
       /* ------------------------------------------
          CRITICAL:

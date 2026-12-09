@@ -6,6 +6,7 @@ import {
   updateAnalyticsConfig,
 } from "../controllers/analyticsController.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
+import { requirePermission } from "../middleware/permissionMiddleware.js";
 
 const router = express.Router();
 
@@ -17,13 +18,13 @@ router.get("/analytics/public-config", getPublicAnalyticsConfig);
 /* ==========================================
    GET DASHBOARD METRICS & STATS
 ========================================== */
-router.get("/stats", requireAuth, getDashboardStats);
+router.get("/stats", requireAuth, requirePermission("dashboard.view"), getDashboardStats);
 
 /* ==========================================
    GOOGLE ANALYTICS DATA & CONFIG
 ========================================== */
-router.get("/analytics", requireAuth, getAnalyticsData);
-router.put("/analytics/config", requireAuth, updateAnalyticsConfig);
+router.get("/analytics", requireAuth, requirePermission("dashboard.view"), getAnalyticsData);
+router.put("/analytics/config", requireAuth, requirePermission("settings.edit"), updateAnalyticsConfig);
 
 export default router;
 

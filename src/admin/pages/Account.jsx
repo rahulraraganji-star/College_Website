@@ -30,6 +30,7 @@ const Account = () => {
 
   // Email State
   const [newEmail, setNewEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [emailSuccess, setEmailSuccess] = useState("");
@@ -90,9 +91,9 @@ const Account = () => {
     setEmailError("");
     setEmailSuccess("");
 
-    if (!newEmail.trim()) {
-      setEmailError("Please enter a valid email address.");
-      showToast("error", "Please enter a valid email address.");
+    if (!newEmail.trim() || !emailPassword) {
+      setEmailError("Please enter your new email address and current password.");
+      showToast("error", "Please enter your new email address and current password.");
       return;
     }
 
@@ -103,7 +104,10 @@ const Account = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email: newEmail.trim() }),
+        body: JSON.stringify({
+          email: newEmail.trim(),
+          currentPassword: emailPassword,
+        }),
       });
 
       const data = await res.json();
@@ -115,6 +119,7 @@ const Account = () => {
       setEmailSuccess("Email address updated successfully.");
       showToast("success", "Email address updated successfully.");
       setNewEmail("");
+      setEmailPassword("");
       if (checkAuth) await checkAuth();
     } catch (err) {
       setEmailError(err.message);
@@ -382,6 +387,20 @@ const Account = () => {
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="name@college.edu"
+                  className="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:border-transparent"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  Current Password (Verification)
+                </label>
+                <input
+                  type="password"
+                  value={emailPassword}
+                  onChange={(e) => setEmailPassword(e.target.value)}
+                  placeholder="Enter your current password"
                   className="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:border-transparent"
                   required
                 />

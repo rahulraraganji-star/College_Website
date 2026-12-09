@@ -1,6 +1,10 @@
 import Settings from "../models/Settings.js";
 import { getAnalyticsConfig, getAnalyticsMetrics } from "../services/analyticsService.js";
 import { createAuditLog } from "../services/auditService.js";
+import {
+  isValidGaPropertyId,
+  isValidMeasurementId,
+} from "../utils/security.js";
 
 /**
  * GET /api/dashboard/analytics
@@ -37,7 +41,7 @@ export const getAnalyticsData = async (req, res) => {
       trafficSources: [],
       devices: [],
       geography: [],
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
@@ -75,6 +79,20 @@ export const updateAnalyticsConfig = async (req, res) => {
 
     const trimmedMeasurementId = String(measurementId).trim();
     const trimmedPropertyId = String(propertyId).trim();
+
+    if (!isValidMeasurementId(trimmedMeasurementId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid GA4 Measurement ID format (expected G-XXXXXXXXXX).",
+      });
+    }
+
+    if (!isValidGaPropertyId(trimmedPropertyId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid GA4 Property ID format (expected numeric ID).",
+      });
+    }
 
     const before = await Settings.findOne({ type: "analytics" });
 
@@ -117,7 +135,7 @@ export const updateAnalyticsConfig = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update Google Analytics settings",
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };

@@ -141,6 +141,10 @@ export const PERMISSION_GROUPS = [
         key: PERMISSIONS.PAGES_DELETE,
         label: "Delete",
       },
+      {
+        key: PERMISSIONS.PAGES_PUBLISH,
+        label: "Publish",
+      },
     ],
   },
 
@@ -365,6 +369,17 @@ export const PERMISSION_GROUPS = [
       {
         key: PERMISSIONS.ORGANOGRAM_DELETE,
         label: "Delete",
+      },
+    ],
+  },
+
+  {
+    key: "dashboard",
+    label: "Dashboard",
+    permissions: [
+      {
+        key: PERMISSIONS.DASHBOARD_VIEW,
+        label: "View",
       },
     ],
   },

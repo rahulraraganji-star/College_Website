@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import Button from "./Button";
 import { getCleanImageUrl } from "../utils/imageUrl";
+import { toSafeUrl } from "../utils/safeUrl";
 
 export default function HeroSection({ data }) {
   const DURATION = 4.5;
@@ -212,7 +213,7 @@ export default function HeroSection({ data }) {
             {data.secondaryButton && (
               <div className="flex h-[50px] items-center">
                 <a
-                  href={data.secondaryButtonLink}
+                  href={toSafeUrl(data.secondaryButtonLink) || "#"}
                   className="
                     inline-flex
                     items-center
@@ -355,7 +356,7 @@ export default function HeroSection({ data }) {
               {data.secondaryButton && (
                 <div className="flex h-[50px] items-center">
                   <a
-                    href={data.secondaryButtonLink}
+                    href={toSafeUrl(data.secondaryButtonLink) || "#"}
                     className="
                       inline-flex
                       items-center

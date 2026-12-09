@@ -11,6 +11,27 @@ import {
   parseTags,
   MEDIA_DIRECTORIES,
 } from "../utils/mediaHelpers.js";
+import { verifyFileMagicBytes } from "../utils/security.js";
+
+const unlinkIfExists = (targetPath) => {
+  if (!targetPath) return;
+  try {
+    if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+  } catch {}
+};
+
+const readFileHeader = (filePath, maxBytes = 65536) => {
+  const stat = fs.statSync(filePath);
+  const bytesToRead = Math.min(stat.size, maxBytes);
+  const buffer = Buffer.alloc(bytesToRead);
+  const fd = fs.openSync(filePath, "r");
+  try {
+    fs.readSync(fd, buffer, 0, bytesToRead, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  return buffer;
+};
 
 /* ==========================================
     Upload Media
@@ -33,6 +54,17 @@ export const uploadMedia = async (
     }
 
     const file = req.file;
+    const ext = path.extname(file.filename || file.originalname || "").toLowerCase();
+
+    // Verify file content magic bytes before storing or processing
+    const headerBuf = readFileHeader(file.path);
+    if (!verifyFileMagicBytes(headerBuf, ext)) {
+      unlinkIfExists(file.path);
+      return res.status(400).json({
+        success: false,
+        message: "Uploaded file content does not match its declared file type.",
+      });
+    }
 
     const type = getMediaType(file.mimetype);
 
@@ -43,7 +75,7 @@ export const uploadMedia = async (
       );
 
       if (!folder) {
-
+        unlinkIfExists(file.path);
         return res.status(400).json({
           success: false,
           message: "Folder not found.",
@@ -57,7 +89,9 @@ export const uploadMedia = async (
     let finalHeight = req.body.height || null;
     let finalSize = file.size;
 
-    if (type === "image" && file.path && fs.existsSync(file.path)) {
+    const rasterOptimizable = [".jpg", ".jpeg", ".png", ".webp"].includes(ext);
+
+    if (type === "image" && file.path && fs.existsSync(file.path) && rasterOptimizable) {
       try {
         let pipeline = sharp(file.path).rotate();
         const metadata = await sharp(file.path).rotate().metadata();
@@ -68,7 +102,6 @@ export const uploadMedia = async (
           pipeline = pipeline.resize({ width: 1920, withoutEnlargement: true });
         }
 
-        const ext = path.extname(file.path).toLowerCase();
         if (ext === ".png") {
           pipeline = pipeline.png({ quality: 82, compressionLevel: 9 });
         } else if (ext === ".webp") {
@@ -89,7 +122,12 @@ export const uploadMedia = async (
           await sharp(file.path).webp({ quality: 80 }).toFile(webpPath).catch(() => {});
         }
       } catch (sharpErr) {
-        console.warn("Image optimization fallback, using original file:", sharpErr.message);
+        unlinkIfExists(file.path + ".tmp");
+        unlinkIfExists(file.path);
+        return res.status(400).json({
+          success: false,
+          message: "Invalid or corrupted image file.",
+        });
       }
     }
 
@@ -141,6 +179,7 @@ export const uploadMedia = async (
 
   } catch (error) {
 
+    unlinkIfExists(req.file?.path);
     console.error(error);
 
     res.status(500).json({
@@ -196,6 +235,7 @@ export const getAllMedia = async (
 
   } catch (error) {
 
+    unlinkIfExists(req.file?.path);
     console.error(error);
 
     res.status(500).json({
@@ -255,6 +295,7 @@ export const getMediaById = async (
 
   } catch (error) {
 
+    unlinkIfExists(req.file?.path);
     console.error(error);
 
     res.status(500).json({
@@ -359,6 +400,7 @@ export const updateMedia = async (
 
   } catch (error) {
 
+    unlinkIfExists(req.file?.path);
     console.error(error);
 
     res.status(500).json({
@@ -441,6 +483,7 @@ export const deleteMedia = async (
 
   } catch (error) {
 
+    unlinkIfExists(req.file?.path);
     console.error(error);
 
     res.status(500).json({

@@ -10,7 +10,6 @@ const Layout = ({ children }) => {
     fetch("/api/settings", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
-        console.log("SETTINGS:", data); // DEBUG
         setSettings(data);
       })
       .catch((err) => console.error(err));

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { getCleanImageUrl } from "../utils/imageUrl";
+import { toSafeUrl } from "../utils/safeUrl";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -169,7 +170,7 @@ const Events_Section = ({ data }) => {
 
         {/* Explore Link */}
         <a
-          href={data?.buttonLink || "#"}
+          href={toSafeUrl(data?.buttonLink) || "#"}
           className="inline-flex items-center mt-6 text-[15px] font-semibold uppercase tracking-[0.06em] text-[#171717] border-b border-[#171717] pb-[3px] leading-none transition-all duration-300 hover:text-[#D4A13D] hover:border-[#D4A13D]"
         >
           {data?.buttonText || "Explore"}
@@ -327,7 +328,7 @@ const Events_Section = ({ data }) => {
               </p>
               <a
                 ref={buttonRef}
-                href={data?.buttonLink || "#"}
+                href={toSafeUrl(data?.buttonLink) || "#"}
                 className="
                   group relative inline-block px-8 py-3.5 rounded-xl font-semibold text-white overflow-hidden
                   bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-400 bg-[length:200%_100%]

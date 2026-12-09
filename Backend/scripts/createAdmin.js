@@ -44,8 +44,14 @@ const createAdmin = async () => {
        ADMIN ACCOUNT DETAILS
     ========================================== */
 
-    const email = "admin@example.com";
-    const password = "Admin@12345";
+    const email = (process.env.ADMIN_EMAIL || "").toLowerCase().trim();
+    const password = process.env.ADMIN_PASSWORD || "";
+
+    if (!email || password.length < 12) {
+      throw new Error(
+        "Set ADMIN_EMAIL and ADMIN_PASSWORD (>= 12 chars) in your environment before running createAdmin.js."
+      );
+    }
 
 
     /* ==========================================
@@ -128,11 +134,6 @@ const createAdmin = async () => {
       user.roleId.toString()
     );
     console.log("Status:", user.status);
-    console.log("==========================================");
-    console.log("");
-    console.log("Login credentials:");
-    console.log("Email:", email);
-    console.log("Password:", password);
     console.log("==========================================");
 
 

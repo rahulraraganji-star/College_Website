@@ -11,6 +11,11 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import {
+  isHostOrSubdomain,
+  toSafeEmbedUrl,
+  toSafeUrl,
+} from "../../utils/safeUrl";
 
 const EmbedEditor = ({
   section,
@@ -58,36 +63,53 @@ const EmbedEditor = ({
   // Pure validator without side-effects
   const checkUrlValidity = (url, embedType) => {
     if (!url) return { valid: true, error: "" };
+    const trimmed = url.trim();
+    let parsed;
     try {
-      new URL(url.startsWith("http") ? url : `https://${url}`);
+      const candidate = /^https?:\/\//i.test(trimmed) || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
+        ? trimmed
+        : `https://${trimmed}`;
+      parsed = new URL(candidate);
     } catch {
       return { valid: false, error: "Please enter a valid URL (e.g. https://example.com)" };
     }
 
+    if (embedType === "link") {
+      if (!toSafeUrl(trimmed)) {
+        return { valid: false, error: "Only http://, https://, mailto:, tel:, or relative paths are allowed." };
+      }
+      return { valid: true, error: "" };
+    }
+
+    if (parsed.protocol !== "https:") {
+      return { valid: false, error: "Embed URLs must start with https://." };
+    }
+
+    const host = parsed.hostname.toLowerCase();
+
     switch (embedType) {
       case "youtube": {
         const youtubeRegex = /(youtu\.be\/|youtube\.com\/(watch\?v=|embed\/))[a-zA-Z0-9_-]+/;
-        if (!youtubeRegex.test(url)) {
+        if (!youtubeRegex.test(trimmed) || (!isHostOrSubdomain(host, "youtube.com") && !isHostOrSubdomain(host, "youtu.be") && !isHostOrSubdomain(host, "youtube-nocookie.com"))) {
           return { valid: false, error: "This doesn't look like a YouTube URL. Please paste a YouTube link." };
         }
         break;
       }
       case "google-map":
-        if (!url.includes("google.com/maps") && !url.includes("google.com/maps/embed")) {
+        if (!(isHostOrSubdomain(host, "google.com") && parsed.pathname.startsWith("/maps"))) {
           return { valid: false, error: "Please enter a valid Google Maps embed URL." };
         }
         break;
       case "google-calendar":
-        if (!url.includes("calendar.google.com")) {
+        if (host !== "calendar.google.com") {
           return { valid: false, error: "Please enter a valid Google Calendar embed URL." };
         }
         break;
       case "google-form":
-        if (!url.includes("docs.google.com/forms")) {
+        if (!(host === "docs.google.com" && parsed.pathname.startsWith("/forms")) && host !== "forms.gle") {
           return { valid: false, error: "Please enter a valid Google Form embed URL." };
         }
         break;
-      case "link":
       case "iframe":
       default:
         break;
@@ -129,7 +151,10 @@ const EmbedEditor = ({
     setUrlError("");
   };
 
-  const previewUrl = section.url && checkUrlValidity(section.url, selectedType).valid ? section.url : "";
+  const previewUrl =
+    section.url && checkUrlValidity(section.url, selectedType).valid
+      ? toSafeEmbedUrl(section.url)
+      : "";
 
   // Links array helpers
   const linksList = Array.isArray(section.links) ? section.links : [];
@@ -701,6 +726,8 @@ const EmbedEditor = ({
                     height: Math.min(section.height || 500, 400),
                     border: "none",
                   }}
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen={section.allowFullscreen ?? true}
                   loading={section.lazyLoad ? "lazy" : "eager"}
                 />

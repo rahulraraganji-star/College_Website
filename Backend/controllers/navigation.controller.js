@@ -100,9 +100,36 @@ export const deleteChild = async (req, res) => {
       });
     }
 
-    // Delete the page first
+    // Verify permission & page scope before deleting any linked page
     if (child.pageId) {
-      await Page.findByIdAndDelete(child.pageId);
+      const linkedPage = await Page.findById(child.pageId);
+      if (linkedPage) {
+        const actor = req.authUser;
+        const permissions = Array.isArray(actor?.permissions) ? actor.permissions : [];
+        const allowedPages = Array.isArray(actor?.allowedPages) ? actor.allowedPages : [];
+        const isSysAdmin =
+          actor?.role === "super_admin" ||
+          actor?.role === "admin" ||
+          permissions.includes("*");
+
+        const hasDeletePerm = isSysAdmin || permissions.includes("pages.delete");
+        const canPublish = isSysAdmin || permissions.includes("pages.publish");
+        const hasScope =
+          isSysAdmin ||
+          allowedPages.includes("*") ||
+          (linkedPage.parentSlug && allowedPages.includes(linkedPage.parentSlug)) ||
+          (linkedPage.slug && allowedPages.includes(linkedPage.slug));
+
+        if (!hasDeletePerm || !hasScope || !canPublish) {
+          return res.status(403).json({
+            success: false,
+            message:
+              "You do not have permission to directly delete this linked page. Use Pages deletion or request Admin approval.",
+          });
+        }
+
+        await Page.findByIdAndDelete(child.pageId);
+      }
     }
 
     // Delete navigation item

@@ -1,5 +1,6 @@
 import SectionHeading from "./SectionHeading";
 import { FileText, ArrowUpRight } from "lucide-react";
+import { toSafeUrl } from "../../utils/safeUrl";
 
 // Helper functions
 const formatFileSize = (bytes) => {
@@ -63,9 +64,9 @@ const DocumentsSection = ({ section }) => {
               {docs.map((doc, i) => (
                 <a
                   key={i}
-                  href={doc.file?.url || doc.url || "#"}
+                  href={toSafeUrl(doc.file?.url || doc.url) || "#"}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="group flex items-center justify-between gap-3 sm:gap-6 py-4 sm:py-6 px-2 -mx-2 hover:bg-[#8A6B3F]/[0.04] transition-colors rounded-sm"
                 >
                   <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0 flex-1">

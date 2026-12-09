@@ -1,3 +1,5 @@
+import { toSafeUrl } from "../utils/safeUrl";
+
 const Button = ({
   label = "Button",
   href,
@@ -14,9 +16,10 @@ const Button = ({
   type = "button",
 }) => {
   if (href) {
+    const safeHref = toSafeUrl(href) || "#";
     return (
       <a
-        href={href}
+        href={safeHref}
         className={`
           inline-flex
           items-center

@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import User from "../models/User.js";
+import { escapeHtml } from "../utils/security.js";
 
 dotenv.config();
 
@@ -337,9 +338,9 @@ export const sendPendingApprovalNotification = async ({
               .map(
                 (item) => `
               <tr>
-                <td class="diff-field">${item.field}</td>
-                <td><div class="diff-current">${item.current}</div></td>
-                <td><div class="diff-proposed">${item.proposed}</div></td>
+                <td class="diff-field">${escapeHtml(item.field)}</td>
+                <td><div class="diff-current">${escapeHtml(item.current)}</div></td>
+                <td><div class="diff-proposed">${escapeHtml(item.proposed)}</div></td>
               </tr>
             `
               )
@@ -349,6 +350,13 @@ export const sendPendingApprovalNotification = async ({
       `;
     }
 
+    const safeResourceTitle = escapeHtml(resourceTitle);
+    const safeSubmitterName = escapeHtml(submitterName);
+    const safeSubmitterRole = escapeHtml(submitterRole);
+    const safeSubmissionDate = escapeHtml(submissionDate);
+    const safeRequestId = escapeHtml(approvalRequest._id);
+    const safeReviewUrl = escapeHtml(reviewUrl);
+
     const html = emailWrapper(`
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <span class="badge badge-pending">Pending Approval</span>
@@ -356,25 +364,25 @@ export const sendPendingApprovalNotification = async ({
 
       <h2 style="font-size: 20px; color: #0f172a; margin: 16px 0 8px 0;">New Change Submitted for Review</h2>
       <p style="font-size: 14px; color: #475569; margin: 0 0 20px 0;">
-        <strong>${submitterName}</strong> ${submitterRole} has submitted a proposed change to <strong>${resourceTitle}</strong> that requires your review and approval.
+        <strong>${safeSubmitterName}</strong> ${safeSubmitterRole} has submitted a proposed change to <strong>${safeResourceTitle}</strong> that requires your review and approval.
       </p>
 
       <div class="info-card">
         <div class="info-row">
           <span class="info-label">Resource</span>
-          <span class="info-value">${resourceTitle}</span>
+          <span class="info-value">${safeResourceTitle}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Submitted By</span>
-          <span class="info-value">${submitterName}</span>
+          <span class="info-value">${safeSubmitterName}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Submitted Date</span>
-          <span class="info-value">${submissionDate}</span>
+          <span class="info-value">${safeSubmissionDate}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Request ID</span>
-          <span class="info-value">${approvalRequest._id}</span>
+          <span class="info-value">${safeRequestId}</span>
         </div>
       </div>
 
@@ -384,7 +392,7 @@ export const sendPendingApprovalNotification = async ({
       ${diffHtml}
 
       <div style="text-align: center; margin-top: 32px;">
-        <a href="${reviewUrl}" class="btn">Review Change in Admin Panel</a>
+        <a href="${safeReviewUrl}" class="btn">Review Change in Admin Panel</a>
         <p style="font-size: 11px; color: #94a3b8; margin: 8px 0 0 0;">
           Authentication required. The first decision by an authorized Admin or Super Admin will finalize this request.
         </p>
@@ -443,36 +451,41 @@ export const sendApprovalNotificationToUser = async ({
       minute: "2-digit",
     });
 
+    const safeResourceTitle = escapeHtml(resourceTitle);
+    const safeApproverName = escapeHtml(approverName);
+    const safeApprovedDate = escapeHtml(approvedDate);
+    const safeComment = escapeHtml(approvalRequest.reviewComment || "");
+
     const html = emailWrapper(`
       <span class="badge badge-approved">Approved & Live</span>
 
       <h2 style="font-size: 20px; color: #0f172a; margin: 16px 0 8px 0;">Your Change Has Been Approved</h2>
       <p style="font-size: 14px; color: #475569; margin: 0 0 20px 0;">
-        Your proposed changes to <strong>${resourceTitle}</strong> have been approved and published to the live website.
+        Your proposed changes to <strong>${safeResourceTitle}</strong> have been approved and published to the live website.
       </p>
 
       <div class="info-card">
         <div class="info-row">
           <span class="info-label">Resource</span>
-          <span class="info-value">${resourceTitle}</span>
+          <span class="info-value">${safeResourceTitle}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Approved By</span>
-          <span class="info-value">${approverName}</span>
+          <span class="info-value">${safeApproverName}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Approved Date</span>
-          <span class="info-value">${approvedDate}</span>
+          <span class="info-value">${safeApprovedDate}</span>
         </div>
         ${approvalRequest.reviewComment ? `
         <div class="info-row">
           <span class="info-label">Review Note</span>
-          <span class="info-value" style="font-style: italic;">"${approvalRequest.reviewComment}"</span>
+          <span class="info-value" style="font-style: italic;">"${safeComment}"</span>
         </div>` : ""}
       </div>
 
       <div style="text-align: center; margin-top: 24px;">
-        <a href="${CLIENT_URL}/admin/workspace" class="btn">Go to Workspace</a>
+        <a href="${escapeHtml(CLIENT_URL)}/admin/workspace" class="btn">Go to Workspace</a>
       </div>
     `);
 
@@ -529,36 +542,41 @@ export const sendRejectionNotificationToUser = async ({
 
     const editUrl = `${CLIENT_URL}/admin/workspace`;
 
+    const safeResourceTitle = escapeHtml(resourceTitle);
+    const safeApproverName = escapeHtml(approverName);
+    const safeRejectedDate = escapeHtml(rejectedDate);
+    const safeReason = escapeHtml(stripHtml(rejectionReason));
+
     const html = emailWrapper(`
       <span class="badge badge-rejected">Rejected</span>
 
       <h2 style="font-size: 20px; color: #0f172a; margin: 16px 0 8px 0;">Your Change Was Rejected</h2>
       <p style="font-size: 14px; color: #475569; margin: 0 0 20px 0;">
-        Your proposed changes to <strong>${resourceTitle}</strong> were not approved. Please review the feedback below, make the necessary corrections, and resubmit.
+        Your proposed changes to <strong>${safeResourceTitle}</strong> were not approved. Please review the feedback below, make the necessary corrections, and resubmit.
       </p>
 
       <div class="info-card">
         <div class="info-row">
           <span class="info-label">Resource</span>
-          <span class="info-value">${resourceTitle}</span>
+          <span class="info-value">${safeResourceTitle}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Reviewed By</span>
-          <span class="info-value">${approverName}</span>
+          <span class="info-value">${safeApproverName}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Date</span>
-          <span class="info-value">${rejectedDate}</span>
+          <span class="info-value">${safeRejectedDate}</span>
         </div>
       </div>
 
       <div class="reason-box">
         <strong style="display: block; margin-bottom: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">Reason for Rejection:</strong>
-        ${stripHtml(rejectionReason)}
+        ${safeReason}
       </div>
 
       <div style="text-align: center; margin-top: 24px;">
-        <a href="${editUrl}" class="btn">Open Workspace to Edit & Resubmit</a>
+        <a href="${escapeHtml(editUrl)}" class="btn">Open Workspace to Edit & Resubmit</a>
       </div>
     `);
 

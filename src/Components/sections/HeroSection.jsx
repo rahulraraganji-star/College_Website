@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCleanImageUrl } from "../../utils/imageUrl";
+import { toSafeUrl } from "../../utils/safeUrl";
 import {
   Calendar,
   FileText,
@@ -250,7 +251,7 @@ const HeroSection = ({ section = {}, pageTitle = "" }) => {
                 >
                   {section.primaryButtonText && (
                     <a
-                      href={section.primaryButtonLink || "#"}
+                      href={toSafeUrl(section.primaryButtonLink) || "#"}
                       className="
                         inline-flex
                         items-center
@@ -276,7 +277,7 @@ const HeroSection = ({ section = {}, pageTitle = "" }) => {
 
                   {section.secondaryButtonText && (
                     <a
-                      href={section.secondaryButtonLink || "#"}
+                      href={toSafeUrl(section.secondaryButtonLink) || "#"}
                       className="
                         inline-flex
                         items-center

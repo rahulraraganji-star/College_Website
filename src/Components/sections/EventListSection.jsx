@@ -8,6 +8,7 @@ import {
 import Lightbox from "yet-another-react-lightbox";
 import "yet-another-react-lightbox/styles.css";
 import { getCleanImageUrl } from "../../utils/imageUrl";
+import { toSafeUrl } from "../../utils/safeUrl";
 
 const EventListSection = ({ section }) => {
   const [slides, setSlides] = useState([]);
@@ -63,9 +64,9 @@ const EventListSection = ({ section }) => {
               )}
 
               {/* Button */}
-              {event.buttonText && event.buttonLink && (
+              {event.buttonText && toSafeUrl(event.buttonLink) && (
                 <a
-                  href={event.buttonLink}
+                  href={toSafeUrl(event.buttonLink)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 mt-6 text-[#8A6B3F] font-medium hover:gap-3 transition-all"

@@ -1,4 +1,3 @@
-import path from "path";
 import Redirect from "../models/Redirect.js";
 import FileMapping from "../models/FileMapping.js";
 import { normalizePath } from "../utils/urlNormalizer.js";
@@ -58,10 +57,6 @@ export const resolveLegacyPath = async (rawPath, { trackHit = false } = {}) => {
       }
 
       const media = fileMapping.documentId;
-      const physicalFilePath = path.join(
-        process.cwd(),
-        media.url.replace(/^\//, "")
-      );
 
       return {
         found: true,
@@ -71,7 +66,6 @@ export const resolveLegacyPath = async (rawPath, { trackHit = false } = {}) => {
         mapping: fileMapping,
         document: media,
         fileUrl: media.url,
-        physicalFilePath,
         mimeType: media.mimeType,
         filename: media.filename,
         originalName: media.originalName,

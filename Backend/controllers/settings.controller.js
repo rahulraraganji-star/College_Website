@@ -1,5 +1,6 @@
 import Settings from "../models/Settings.js";
 import { createAuditLog } from "../services/auditService.js";
+import { toSafeUrl } from "../utils/security.js";
 
 /* ==========================================
    PUBLIC GET ENDPOINTS
@@ -127,12 +128,17 @@ export const updateHeader = async (req, res) => {
 
     const before = await Settings.findOne({ type: "header" });
 
+    const rawLogo = typeof logo === "string" ? logo.trim() : (logo?.url || "");
+    const safeLogo = rawLogo
+      ? toSafeUrl(rawLogo, { allowRelative: true, allowMailto: false, allowTel: false })
+      : "";
+
     const updated = await Settings.findOneAndUpdate(
       { type: "header" },
       {
         $set: {
           type: "header",
-          logo: typeof logo === "string" ? logo.trim() : (logo?.url || ""),
+          logo: safeLogo,
           title: sanitizedTitle,
           subtitle: typeof subtitle === "string" ? subtitle.trim() : "",
           tagline: typeof tagline === "string" ? tagline.trim() : "",
@@ -164,7 +170,7 @@ export const updateHeader = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to update header settings",
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
@@ -191,7 +197,11 @@ export const updateFooter = async (req, res) => {
         .filter((item) => item && typeof item === "object")
         .map((item) => ({
           name: String(item.name || "").trim(),
-          url: String(item.url || "").trim(),
+          url: toSafeUrl(String(item.url || "").trim(), {
+            allowRelative: true,
+            allowMailto: true,
+            allowTel: true,
+          }),
         }))
         .filter((item) => item.name || item.url);
     };
@@ -204,7 +214,11 @@ export const updateFooter = async (req, res) => {
         .map((item) => ({
           name: String(item.name || "").trim(),
           icon: String(item.icon || "").trim(),
-          url: String(item.url || "").trim(),
+          url: toSafeUrl(String(item.url || "").trim(), {
+            allowRelative: true,
+            allowMailto: false,
+            allowTel: false,
+          }),
         }))
         .filter((item) => item.name || item.url || item.icon);
     };
@@ -216,6 +230,19 @@ export const updateFooter = async (req, res) => {
         .map((line) => String(line || "").trim())
         .filter(Boolean);
     };
+
+    const rawMapUrl = typeof mapEmbedUrl === "string" ? mapEmbedUrl.trim() : "";
+    let safeMapUrl = "";
+    if (rawMapUrl) {
+      try {
+        const parsedMap = new URL(rawMapUrl);
+        if (parsedMap.protocol === "https:") {
+          safeMapUrl = rawMapUrl;
+        }
+      } catch {
+        safeMapUrl = "";
+      }
+    }
 
     const before = await Settings.findOne({ type: "footer" });
 
@@ -233,7 +260,7 @@ export const updateFooter = async (req, res) => {
           quickLinks: cleanLinks(quickLinks),
           supportLinks: cleanLinks(supportLinks),
           socials: cleanSocials(socials),
-          mapEmbedUrl: typeof mapEmbedUrl === "string" ? mapEmbedUrl.trim() : "",
+          mapEmbedUrl: safeMapUrl,
         },
       },
       { new: true, upsert: true, setDefaultsOnInsert: true }
@@ -262,7 +289,7 @@ export const updateFooter = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to update footer settings",
-      error: error.message,
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };

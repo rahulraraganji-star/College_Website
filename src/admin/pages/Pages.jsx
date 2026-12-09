@@ -88,6 +88,24 @@ const Pages = () => {
         throw new Error(data.message);
       }
 
+      if (data?.approvalRequired) {
+        setShowDeleteModal(false);
+        setSelectedPage(null);
+        setToast({
+          open: true,
+          type: "info",
+          message:
+            data.message || "Page deletion submitted for Admin approval.",
+        });
+        setTimeout(() => {
+          setToast((prev) => ({
+            ...prev,
+            open: false,
+          }));
+        }, 3500);
+        return;
+      }
+
       setPages((prevPages) =>
         prevPages.filter(
           (page) => page._id !== selectedPage._id
@@ -144,6 +162,22 @@ const handleTogglePublish = async (page) => {
 
     if (!response.ok) {
       throw new Error(data.message);
+    }
+
+    if (data?.approvalRequired) {
+      setToast({
+        open: true,
+        type: "info",
+        message:
+          data.message || "Publish change submitted for Admin approval.",
+      });
+      setTimeout(() => {
+        setToast((prev) => ({
+          ...prev,
+          open: false,
+        }));
+      }, 3500);
+      return;
     }
 
     // Update only the changed page

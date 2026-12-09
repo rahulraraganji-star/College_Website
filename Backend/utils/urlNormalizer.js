@@ -6,6 +6,8 @@
  * and prevents path traversal attacks.
  */
 
+import { isReservedSystemPath, toSafeUrl } from "./security.js";
+
 // Known same-domain hosts / local development hosts
 const KNOWN_LOCAL_OR_COLLEGE_HOSTS = [
   "localhost",
@@ -30,12 +32,7 @@ export const isSameDomainOrLocal = (urlStr) => {
   try {
     const parsed = new URL(trimmed);
     const hostname = parsed.hostname.toLowerCase();
-    return (
-      KNOWN_LOCAL_OR_COLLEGE_HOSTS.includes(hostname) ||
-      hostname.endsWith(".fragnelcollege.edu.in") ||
-      hostname === "localhost" ||
-      hostname === "127.0.0.1"
-    );
+    return KNOWN_LOCAL_OR_COLLEGE_HOSTS.includes(hostname);
   } catch {
     return false;
   }
@@ -149,6 +146,12 @@ export const validateSourcePath = (pathStr) => {
     if (!normalized || normalized === "/") {
       return { valid: false, error: "Source path cannot be empty or root '/'." };
     }
+    if (isReservedSystemPath(normalized)) {
+      return {
+        valid: false,
+        error: "Source path targets a reserved system route (/admin, /api, /uploads, /legacy-resolve, /assets).",
+      };
+    }
     return { valid: true, normalized };
   } catch (err) {
     return { valid: false, error: err.message };
@@ -174,6 +177,19 @@ export const validateDestination = (destination, { isExplicitExternal = false } 
   }
 
   const trimmed = destination.trim();
+
+  if (trimmed.startsWith("//")) {
+    return { valid: false, error: "Protocol-relative URLs (//) are not allowed." };
+  }
+
+  const safeUrl = toSafeUrl(trimmed, {
+    allowRelative: true,
+    allowMailto: false,
+    allowTel: false,
+  });
+  if (!safeUrl) {
+    return { valid: false, error: "Unsafe or unsupported destination URL scheme." };
+  }
 
   // If it's an external URL
   if (/^https?:\/\//i.test(trimmed)) {

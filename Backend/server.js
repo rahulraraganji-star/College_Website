@@ -3,8 +3,10 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 import path from "path";
 import { fileURLToPath } from "url";
+import { setSafeUploadHeaders } from "./utils/security.js";
 
 import connectDB from "./database/connect.js";
 
@@ -37,12 +39,27 @@ import {
 
 dotenv.config();
 
+const jwtSecret = process.env.JWT_SECRET || "";
+if (!jwtSecret || (process.env.NODE_ENV === "production" && jwtSecret.length < 32)) {
+  console.error(
+    "SECURITY ERROR: JWT_SECRET must be set to a strong random secret (at least 32 characters)."
+  );
+  process.exit(1);
+}
+if (jwtSecret.length < 32) {
+  console.warn(
+    "SECURITY WARNING: JWT_SECRET is shorter than 32 characters. Rotate to a strong random secret before production."
+  );
+}
+
 connectDB();
 
 const app = express();
+app.set("trust proxy", 1);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const uploadsRoot = path.resolve(__dirname, "uploads");
 
 // Resolve frontend production build directory (supports root ../dist or local ./dist on cPanel)
 const distPath = fs.existsSync(path.join(__dirname, "../dist"))
@@ -53,42 +70,93 @@ const distPath = fs.existsSync(path.join(__dirname, "../dist"))
     MIDDLEWARE
 ========================================== */
 
+const ALLOWED_PRODUCTION_HOSTS = new Set([
+  "fragnelcollege.edu.in",
+  "www.fragnelcollege.edu.in",
+]);
+
+const configuredClientOrigins = new Set();
+if (process.env.CLIENT_URL) {
+  try {
+    configuredClientOrigins.add(new URL(process.env.CLIENT_URL).origin);
+  } catch {}
+}
+
+const isAllowedOrigin = (origin) => {
+  if (!origin || typeof origin !== "string") return false;
+  try {
+    const parsed = new URL(origin);
+    if (configuredClientOrigins.has(parsed.origin)) return true;
+    if (
+      process.env.NODE_ENV !== "production" &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+    if (
+      parsed.protocol === "https:" &&
+      ALLOWED_PRODUCTION_HOSTS.has(parsed.hostname.toLowerCase())
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    frameguard: { action: "sameorigin" },
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+    crossOriginResourcePolicy: { policy: "same-origin" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts:
+      process.env.NODE_ENV === "production"
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false,
+  })
+);
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, curl, Postman, same-origin)
+      // Allow requests with no Origin header (curl, native apps, same-origin GETs)
       if (!origin) return callback(null, true);
-      // Allow any localhost port (5173, 5174, 5175 … Vite increments when port is busy)
-      // and allow production domain / staging domain / configured CLIENT_URL
-      if (
-        /^http:\/\/localhost:\d+$/.test(origin) ||
-        /^https?:\/\/([a-z0-9-]+\.)*fragnelcollege\.edu\.in(:[0-9]+)?$/i.test(origin) ||
-        (process.env.CLIENT_URL && origin === process.env.CLIENT_URL)
-      ) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
-      callback(new Error("Not allowed by CORS"));
+      const err = new Error("Not allowed by CORS");
+      err.status = 403;
+      callback(err);
     },
     credentials: true,
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 app.use(cookieParser());
 
-// Smart WebP negotiation & static uploads serving with immutable caching
+// Smart WebP negotiation & static uploads serving with hardened security headers
 app.use("/uploads", (req, res, next) => {
   const accept = req.headers.accept || "";
   if (accept.includes("image/webp")) {
     const ext = path.extname(req.path).toLowerCase();
     if (ext === ".jpg" || ext === ".jpeg" || ext === ".png") {
-      const webpRelative = req.path.replace(/\.(jpe?g|png)$/i, ".webp");
-      const webpAbsolute = path.join(__dirname, "uploads", webpRelative);
-      if (fs.existsSync(webpAbsolute)) {
+      const webpRelative = req.path.replace(/\.(jpe?g|png)$/i, ".webp").replace(/^\/+/, "");
+      const webpAbsolute = path.resolve(uploadsRoot, webpRelative);
+      if (
+        webpAbsolute.startsWith(`${uploadsRoot}${path.sep}`) &&
+        fs.existsSync(webpAbsolute)
+      ) {
         res.set("Content-Type", "image/webp");
         res.set("Vary", "Accept");
         res.set("Cache-Control", "no-cache, must-revalidate");
+        setSafeUploadHeaders(res, webpAbsolute);
         return res.sendFile(webpAbsolute);
       }
     }
@@ -99,13 +167,15 @@ app.use("/uploads", (req, res, next) => {
 app.use(
   "/uploads",
   express.static(
-    path.join(__dirname, "uploads"),
+    uploadsRoot,
     {
+      dotfiles: "ignore",
       maxAge: 0,
       etag: true,
       lastModified: true,
-      setHeaders: (res) => {
+      setHeaders: (res, filePath) => {
         res.set("Cache-Control", "no-cache, must-revalidate");
+        setSafeUploadHeaders(res, filePath);
       }
     }
   )
@@ -115,13 +185,66 @@ app.use(
     API ROUTES & GLOBAL API CACHE PREVENTION
 ========================================== */
 
-// Global middleware ensuring all /api/* routes are never heuristically cached by mobile browsers or proxies
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+// Global middleware ensuring all /api/* routes are never cached and enforcing CSRF/Fetch Metadata checks
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
   res.set("Pragma", "no-cache");
   res.set("Expires", "0");
   res.set("Surrogate-Control", "no-store");
   res.set("X-LiteSpeed-Cache-Control", "no-cache");
+  res.append("Vary", "Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site, Origin");
+
+  if (MUTATING_METHODS.has(req.method)) {
+    const fetchSite = req.get("sec-fetch-site");
+    if (fetchSite === "cross-site") {
+      return res.status(403).json({
+        success: false,
+        message: "Cross-site state-changing request blocked.",
+      });
+    }
+
+    const origin = req.get("origin");
+    if (origin && !isAllowedOrigin(origin)) {
+      return res.status(403).json({
+        success: false,
+        message: "Untrusted request origin.",
+      });
+    }
+
+    if (!origin) {
+      const referer = req.get("referer");
+      if (referer) {
+        try {
+          const refOrigin = new URL(referer).origin;
+          if (!isAllowedOrigin(refOrigin)) {
+            return res.status(403).json({
+              success: false,
+              message: "Untrusted request referer.",
+            });
+          }
+        } catch {
+          return res.status(403).json({
+            success: false,
+            message: "Invalid referer header.",
+          });
+        }
+      }
+    }
+
+    const contentType = (req.get("content-type") || "").toLowerCase();
+    if (
+      contentType.startsWith("application/x-www-form-urlencoded") ||
+      contentType.startsWith("text/plain")
+    ) {
+      return res.status(415).json({
+        success: false,
+        message: "Unsupported Content-Type.",
+      });
+    }
+  }
+
   next();
 });
 
@@ -322,11 +445,19 @@ app.use((err, req, res, next) => {
 
   console.error(err);
 
-  res.status(500).json({
+  const status =
+    err.status ||
+    err.statusCode ||
+    (err.name === "MulterError" ? 400 : 500);
+
+  res.status(status).json({
 
     success: false,
 
-    message: "Internal Server Error",
+    message:
+      status < 500
+        ? err.message || "Request rejected."
+        : "Internal Server Error",
 
     error:
       process.env.NODE_ENV === "development"

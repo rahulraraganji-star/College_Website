@@ -3,6 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import ConfirmModal from "../components/ConfirmModal";
 import Toast from "../components/Toast";
 import MediaModal from "../media/pages/MediaModal";
+import { toSafeUrl } from "../../utils/safeUrl";
 import {
   Link2,
   FileCode,
@@ -710,11 +711,11 @@ const LinkManager = () => {
                         </td>
 
                         <td className="py-4 px-6 font-mono text-xs text-gray-600 max-w-[220px] truncate">
-                          {doc?.url ? (
+                          {toSafeUrl(doc?.url) ? (
                             <a
-                              href={doc.url}
+                              href={toSafeUrl(doc.url)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="text-blue-600 hover:underline flex items-center gap-1 truncate"
                             >
                               <span className="truncate">{doc.url}</span>
@@ -1490,12 +1491,12 @@ const TestResolverModal = ({ testPath, setTestPath, result, loading, onRunTest, 
                 )}
               </div>
 
-              {result.found && result.valid && (
+              {result.found && result.valid && toSafeUrl(result.type === "file" ? result.fileUrl : result.destination) && (
                 <div className="pt-2 flex justify-end">
                   <a
-                    href={result.type === "file" ? result.fileUrl : result.destination}
+                    href={toSafeUrl(result.type === "file" ? result.fileUrl : result.destination)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-black text-white rounded-xl text-xs font-semibold hover:bg-neutral-800 transition"
                   >
                     <span>Open Target Destination</span>

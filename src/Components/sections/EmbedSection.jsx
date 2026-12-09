@@ -1,5 +1,6 @@
 import SectionHeading from "./SectionHeading";
 import { ExternalLink, Globe, ArrowUpRight } from "lucide-react";
+import { toSafeEmbedUrl, toSafeUrl } from "../../utils/safeUrl";
 
 // Safe domain parser for clean institutional badges
 const getDomain = (url) => {
@@ -14,10 +15,13 @@ const getDomain = (url) => {
 
 // Safe link URL formatter
 const formatHref = (url) => {
-  if (!url) return "#";
-  return url.startsWith("http://") || url.startsWith("https://")
-    ? url
-    : `https://${url}`;
+  if (!url || typeof url !== "string") return "#";
+  const trimmed = url.trim();
+  if (!trimmed) return "#";
+  if (trimmed.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return toSafeUrl(trimmed) || "#";
+  }
+  return toSafeUrl(`https://${trimmed}`) || "#";
 };
 
 const EmbedSection = ({ section }) => {
@@ -165,10 +169,14 @@ const EmbedSection = ({ section }) => {
   // ========================================================
   // 2. STANDARD IFRAME EMBED (YouTube, Maps, Forms, etc.)
   // ========================================================
-  const src =
-    section.embedType === "pdf"
-      ? section.media?.url
-      : section.url;
+  const isPdfEmbed = section.embedType === "pdf";
+  const src = isPdfEmbed
+    ? toSafeUrl(section.media?.url, {
+        allowRelative: true,
+        allowMailto: false,
+        allowTel: false,
+      })
+    : toSafeEmbedUrl(section.url);
 
   if (!src && attachedLinks.length === 0) return null;
 
@@ -188,6 +196,12 @@ const EmbedSection = ({ section }) => {
             height={section.height || 540}
             loading={section.lazyLoad ? "lazy" : "eager"}
             allowFullScreen={section.allowFullscreen}
+            sandbox={
+              isPdfEmbed
+                ? undefined
+                : "allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
+            }
+            referrerPolicy="strict-origin-when-cross-origin"
             className="border-0 w-full"
           />
         </div>
