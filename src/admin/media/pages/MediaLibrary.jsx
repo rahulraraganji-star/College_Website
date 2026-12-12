@@ -1,4 +1,5 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { Calendar } from "lucide-react";
 import useMediaLibrary from "../hooks/useMediaLibrary";
 import FolderCard from "../components/FolderCard";
 import MediaCard from "../components/MediaCard";
@@ -7,6 +8,17 @@ import FolderBreadcrumb from "../components/FolderBreadcrumb";
 import MediaToolbar from "../components/MediaToolbar";
 import ConfirmModal from "../../components/ConfirmModal";
 import Toast from "../../components/Toast";
+import {
+  isPdfItem,
+  isDocumentItem,
+  isImageItem,
+  isVideoItem,
+  isAudioItem,
+  getLocalDateKey,
+  getMediaTimestamp,
+  formatMediaDateDetails,
+  matchesDateFilter,
+} from "../utils/fileHelpers";
 
 const MediaLibrary = () => {
   /* -----------------------------
@@ -14,12 +26,15 @@ const MediaLibrary = () => {
   ----------------------------- */
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("all");
+  const [customDate, setCustomDate] = useState("");
   const [sort, setSort] = useState("latest");
   const [view, setView] = useState("grid");
   const [path, setPath] = useState([]);
   const [selectedMediaIds, setSelectedMediaIds] = useState([]);
   const [uploading, setUploading] = useState(false);
   const uploadInputRef = useRef(null);
+  const toastTimerRef = useRef(null);
 
   // Toast state
   const [toast, setToast] = useState({
@@ -50,30 +65,66 @@ const MediaLibrary = () => {
     setCurrentFolder,
   } = useMediaLibrary();
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   /* -----------------------------
-      SEARCH
+      SEARCH & FILTERS
   ----------------------------- */
   const handleSearch = (value) => {
     setSearch(value);
     setLibrarySearch(value);
   };
 
+  const handleDateFilterChange = (nextDateFilter) => {
+    setDateFilter(nextDateFilter);
+    if (nextDateFilter === "custom" && !customDate) {
+      setCustomDate(getLocalDateKey(new Date()));
+    }
+  };
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setLibrarySearch("");
+    setFilter("all");
+    setDateFilter("all");
+    setCustomDate("");
+  };
+
   /* -----------------------------
       TOAST HELPER
   ----------------------------- */
   const showToast = (type, message) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+
     setToast({
       open: true,
       type,
       message,
     });
 
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setToast((prev) => ({
         ...prev,
         open: false,
       }));
     }, 3000);
+  };
+
+  const handleCopyLink = (item) => {
+    const label = isPdfItem(item)
+      ? "PDF link"
+      : isImageItem(item)
+        ? "Image link"
+        : "Media link";
+    showToast("success", `${label} copied to clipboard.`);
   };
 
   /* -----------------------------
@@ -122,14 +173,108 @@ const MediaLibrary = () => {
   };
 
   /* -----------------------------
+      FILTERING, SORTING & DATE GROUPING
+  ----------------------------- */
+  const dateFilteredMedia = useMemo(() => {
+    return media.filter((item) =>
+      matchesDateFilter(item, dateFilter, customDate)
+    );
+  }, [media, dateFilter, customDate]);
+
+  const filterCounts = useMemo(() => {
+    const counts = {
+      all: dateFilteredMedia.length,
+      image: 0,
+      pdf: 0,
+      document: 0,
+      video: 0,
+      audio: 0,
+    };
+
+    for (const item of dateFilteredMedia) {
+      if (isImageItem(item)) counts.image++;
+      if (isPdfItem(item)) counts.pdf++;
+      if (isDocumentItem(item)) counts.document++;
+      if (isVideoItem(item)) counts.video++;
+      if (isAudioItem(item)) counts.audio++;
+    }
+
+    return counts;
+  }, [dateFilteredMedia]);
+
+  const filteredMedia = useMemo(() => {
+    if (!filter || filter === "all") {
+      return dateFilteredMedia;
+    }
+
+    return dateFilteredMedia.filter((item) => {
+      if (filter === "pdf") return isPdfItem(item);
+      if (filter === "document") return isDocumentItem(item);
+      if (filter === "image") return isImageItem(item);
+      if (filter === "video") return isVideoItem(item);
+      if (filter === "audio") return isAudioItem(item);
+      return item.type === filter;
+    });
+  }, [dateFilteredMedia, filter]);
+
+  const sortedMedia = useMemo(() => {
+    return filteredMedia.toSorted((a, b) => {
+      switch (sort) {
+        case "name":
+          return (a.originalName || a.filename || "").localeCompare(
+            b.originalName || b.filename || ""
+          );
+        case "size":
+          return (Number(b.size) || 0) - (Number(a.size) || 0);
+        case "oldest":
+          return getMediaTimestamp(a) - getMediaTimestamp(b);
+        case "latest":
+        default:
+          return getMediaTimestamp(b) - getMediaTimestamp(a);
+      }
+    });
+  }, [filteredMedia, sort]);
+
+  const isDateGrouped = sort === "latest" || sort === "oldest";
+
+  const dateGroups = useMemo(() => {
+    if (!isDateGrouped) return [];
+
+    const grouped = Map.groupBy(
+      sortedMedia,
+      (item) => formatMediaDateDetails(item).dateKey
+    );
+
+    return Array.from(grouped.entries()).map(([dateKey, items]) => {
+      const { groupLabel, dateLabel } = formatMediaDateDetails(items[0]);
+      let imageCount = 0;
+      let pdfCount = 0;
+
+      for (const item of items) {
+        if (isImageItem(item)) imageCount++;
+        if (isPdfItem(item)) pdfCount++;
+      }
+
+      return {
+        dateKey,
+        groupLabel,
+        dateLabel,
+        items,
+        imageCount,
+        pdfCount,
+      };
+    });
+  }, [sortedMedia, isDateGrouped]);
+
+  /* -----------------------------
       SELECTION HANDLERS
   ----------------------------- */
-  const handleSelectMedia = (media) => {
+  const handleSelectMedia = (mediaItem) => {
     setSelectedMediaIds((prev) => {
-      if (prev.includes(media._id)) {
-        return prev.filter((id) => id !== media._id);
+      if (prev.includes(mediaItem._id)) {
+        return prev.filter((id) => id !== mediaItem._id);
       }
-      return [...prev, media._id];
+      return [...prev, mediaItem._id];
     });
   };
 
@@ -138,7 +283,7 @@ const MediaLibrary = () => {
   };
 
   const selectAllVisibleMedia = () => {
-    const visibleIds = media.map((item) => item._id);
+    const visibleIds = sortedMedia.map((item) => item._id);
     setSelectedMediaIds(visibleIds);
   };
 
@@ -151,8 +296,8 @@ const MediaLibrary = () => {
   /* -----------------------------
       DELETE HANDLERS
   ----------------------------- */
-  const handleDeleteMedia = (media) => {
-    setDeleteTarget(media);
+  const handleDeleteMedia = (mediaItem) => {
+    setDeleteTarget(mediaItem);
     setDeleteType("media");
     setShowDeleteModal(true);
   };
@@ -239,87 +384,14 @@ const MediaLibrary = () => {
     }
   };
 
-  const isPdfItem = (item) => {
-    return Boolean(
-      item?.type === "pdf" ||
-      item?.mimeType === "application/pdf" ||
-      item?.extension === "pdf" ||
-      (item?.url && item.url.toLowerCase().split("?")[0].endsWith(".pdf")) ||
-      (item?.filename && item.filename.toLowerCase().endsWith(".pdf")) ||
-      (item?.originalName && item.originalName.toLowerCase().endsWith(".pdf"))
-    );
-  };
+  const hasAnyFilter = Boolean(
+    search?.trim() || filter !== "all" || dateFilter !== "all"
+  );
 
-  const isDocumentItem = (item) => {
-    return Boolean(
-      item?.type === "document" ||
-      isPdfItem(item) ||
-      item?.mimeType?.includes("word") ||
-      item?.mimeType?.includes("excel") ||
-      item?.mimeType?.includes("powerpoint") ||
-      item?.mimeType?.startsWith("text/") ||
-      /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|rtf|csv)$/i.test(
-        item?.url || item?.filename || item?.originalName || ""
-      )
-    );
-  };
-
-  const isImageItem = (item) => {
-    return Boolean(
-      item?.type === "image" ||
-      item?.mimeType?.startsWith("image/") ||
-      /\.(jpg|jpeg|png|webp|gif|svg|avif)$/i.test(
-        item?.url || item?.filename || item?.originalName || ""
-      )
-    );
-  };
-
-  const isVideoItem = (item) => {
-    return Boolean(
-      item?.type === "video" ||
-      item?.mimeType?.startsWith("video/") ||
-      /\.(mp4|webm|mov|avi|mkv)$/i.test(
-        item?.url || item?.filename || item?.originalName || ""
-      )
-    );
-  };
-
-  const isAudioItem = (item) => {
-    return Boolean(
-      item?.type === "audio" ||
-      item?.mimeType?.startsWith("audio/") ||
-      /\.(mp3|wav|ogg|m4a|flac)$/i.test(
-        item?.url || item?.filename || item?.originalName || ""
-      )
-    );
-  };
-
-  const filteredMedia = useMemo(() => {
-    let items = [...media];
-
-    if (filter && filter !== "all") {
-      items = items.filter((item) => {
-        if (filter === "pdf") {
-          return isPdfItem(item);
-        }
-        if (filter === "document") {
-          return isDocumentItem(item);
-        }
-        if (filter === "image") {
-          return isImageItem(item);
-        }
-        if (filter === "video") {
-          return isVideoItem(item);
-        }
-        if (filter === "audio") {
-          return isAudioItem(item);
-        }
-        return item.type === filter;
-      });
-    }
-
-    return items;
-  }, [media, filter]);
+  const listLayoutClass =
+    view === "grid"
+      ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6"
+      : "flex flex-col gap-3";
 
   return (
     <div className="space-y-6">
@@ -378,6 +450,14 @@ const MediaLibrary = () => {
         onViewChange={setView}
         onUpload={() => uploadInputRef.current?.click()}
         onNewFolder={handleCreateFolder}
+        counts={filterCounts}
+        dateFilter={dateFilter}
+        onDateFilter={handleDateFilterChange}
+        customDate={customDate}
+        onCustomDate={setCustomDate}
+        totalCount={media.length}
+        filteredCount={sortedMedia.length}
+        onClearFilters={handleClearFilters}
       />
 
       {/* BREADCRUMB */}
@@ -407,7 +487,7 @@ const MediaLibrary = () => {
 
       {/* CONTENT */}
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6">
           {Array.from({ length: 12 }).map((_, index) => (
             <div
               key={index}
@@ -445,18 +525,16 @@ const MediaLibrary = () => {
           {selectedMediaIds.length > 0 && (
             <div className="mb-5 flex items-center justify-between rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
               <div className="flex items-center gap-3">
+                <div className="flex h-8 min-w-8 items-center justify-center rounded-full bg-gray-900 px-2 text-sm font-semibold text-white">
+                  {selectedMediaIds.length}
+                </div>
 
-  <div className="flex h-8 min-w-8 items-center justify-center rounded-full bg-gray-900 px-2 text-sm font-semibold text-white">
-    {selectedMediaIds.length}
-  </div>
-
-  <span className="text-sm font-medium text-gray-700">
-  {selectedMediaIds.length === 1
-    ? "item selected"
-    : "items selected"}
-</span>
-
-</div>
+                <span className="text-sm font-medium text-gray-700">
+                  {selectedMediaIds.length === 1
+                    ? "item selected"
+                    : "items selected"}
+                </span>
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
@@ -489,56 +567,114 @@ const MediaLibrary = () => {
           {/* -----------------------------
               MEDIA
           ----------------------------- */}
-          <section>
-            <h2 className="text-xl font-semibold mb-5">Media</h2>
-            <div
-              className={
-                view === "grid"
-                  ? `grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 gap-6`
-                  : `flex flex-col gap-4`
-              }
-            >
-              {[...filteredMedia]
-                .sort((a, b) => {
-                  switch (sort) {
-                    case "name":
-                      return (
-                        a.originalName || a.filename
-                      ).localeCompare(b.originalName || b.filename);
-                    case "oldest":
-                      return new Date(a.createdAt) - new Date(b.createdAt);
-                    case "latest":
-                      return new Date(b.createdAt) - new Date(a.createdAt);
-                    default:
-                      return 0;
-                  }
-                })
-                .map((item) => (
+          <section role="tabpanel" aria-label="Filtered media items">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+              <h2 className="text-xl font-semibold">Media</h2>
+              {sortedMedia.length > 0 && (
+                <span className="text-xs font-medium text-gray-500">
+                  {sortedMedia.length} {sortedMedia.length === 1 ? "item" : "items"}
+                  {isDateGrouped ? " · Grouped by date" : ""}
+                </span>
+              )}
+            </div>
+
+            {sortedMedia.length === 0 ? (
+              hasAnyFilter ? (
+                <div className="border-2 border-dashed border-gray-200 rounded-2xl p-14 text-center bg-white">
+                  <div className="text-5xl">🔍</div>
+                  <h3 className="text-xl font-semibold mt-4 text-gray-900">
+                    No matching media found
+                  </h3>
+                  <p className="text-sm text-gray-500 mt-2">
+                    Try switching the filter tab, changing the date range, or clearing your search.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className="mt-5 inline-flex items-center rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 transition-colors"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="border-2 border-dashed rounded-2xl p-20 text-center">
+                  <div className="text-7xl">🖼️</div>
+                  <h3 className="text-2xl font-semibold mt-6">
+                    No media has been uploaded yet.
+                  </h3>
+                  <p className="text-gray-500 mt-3">
+                    Drag & drop files above or click to upload.
+                  </p>
+                </div>
+              )
+            ) : isDateGrouped ? (
+              <div className="space-y-8">
+                {dateGroups.map((group) => (
+                  <div key={group.dateKey} className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-200">
+                      <div className="flex items-center gap-2">
+                        <Calendar
+                          size={16}
+                          aria-hidden="true"
+                          className="text-gray-500 shrink-0"
+                        />
+                        <h3 className="text-sm font-semibold text-gray-900">
+                          {group.groupLabel}
+                        </h3>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                        <span className="rounded-full bg-gray-100 px-2.5 py-0.5 font-medium text-gray-700 tabular-nums">
+                          {group.items.length}{" "}
+                          {group.items.length === 1 ? "file" : "files"}
+                        </span>
+                        {group.imageCount > 0 && (
+                          <span className="rounded-full bg-blue-50 border border-blue-100 px-2.5 py-0.5 font-medium text-blue-700 tabular-nums">
+                            {group.imageCount}{" "}
+                            {group.imageCount === 1 ? "image" : "images"}
+                          </span>
+                        )}
+                        {group.pdfCount > 0 && (
+                          <span className="rounded-full bg-red-50 border border-red-100 px-2.5 py-0.5 font-medium text-red-700 tabular-nums">
+                            {group.pdfCount}{" "}
+                            {group.pdfCount === 1 ? "PDF" : "PDFs"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={listLayoutClass}>
+                      {group.items.map((item) => (
+                        <MediaCard
+                          key={item._id}
+                          media={item}
+                          view={view}
+                          selected={selectedMediaIds.includes(item._id)}
+                          onSelect={handleSelectMedia}
+                          onDelete={() => handleDeleteMedia(item)}
+                          onCopyLink={handleCopyLink}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className={listLayoutClass}>
+                {sortedMedia.map((item) => (
                   <MediaCard
                     key={item._id}
                     media={item}
+                    view={view}
                     selected={selectedMediaIds.includes(item._id)}
                     onSelect={handleSelectMedia}
                     onDelete={() => handleDeleteMedia(item)}
+                    onCopyLink={handleCopyLink}
                   />
                 ))}
-            </div>
+              </div>
+            )}
           </section>
-
-          {/* -----------------------------
-              EMPTY STATE
-          ----------------------------- */}
-          {media.length === 0 && (
-            <div className="border-2 border-dashed rounded-2xl p-20 text-center">
-              <div className="text-7xl">🖼️</div>
-              <h3 className="text-2xl font-semibold mt-6">
-                No media has been uploaded yet.
-              </h3>
-              <p className="text-gray-500 mt-3">
-                Drag & drop files above or click to upload.
-              </p>
-            </div>
-          )}
         </div>
       )}
 

@@ -50,6 +50,13 @@ const ListSection = ({ section }) => {
   if (parsedItems.length === 0) return null;
 
   const isEditorial = section.layout === "editorial";
+  const isSingleItem = parsedItems.length === 1;
+  const hasPairedContent = parsedItems.some(
+    (item) =>
+      Boolean(item.title) &&
+      Boolean(item.description) &&
+      item.description.trim() !== item.title.trim()
+  );
 
   const eyebrow =
     section.eyebrow !== undefined
@@ -60,102 +67,27 @@ const ListSection = ({ section }) => {
 
   return (
     <Reveal>
-      <div className="pt-12 md:pt-16 border-t border-[#E6DED3]">
+      <section className="pt-12 md:pt-16 border-t border-[#E6DED3]">
         {/* Section Heading & Subtitle */}
         {(section.title || eyebrow || subtitle) && (
-          isEditorial ? (
-            <SectionHeading
-              eyebrow={eyebrow}
-              title={section.title}
-              subtitle={subtitle}
-            />
-          ) : (
-            <div className="mb-8">
-              {eyebrow && (
-                <div className="flex items-center gap-2 mb-2.5">
-                  <span className="w-2 h-2 rounded-full bg-[#C9A555]" />
-                  <p className="font-['IBM_Plex_Mono',_monospace] text-[11px] sm:text-[12px] uppercase tracking-[0.22em] font-bold text-[#75521B]">
-                    {eyebrow}
-                  </p>
-                </div>
-              )}
-              {section.title && (
-                <h2
-                  className="font-heading text-[28px] sm:text-[32px] md:text-[36px] font-bold text-[#110F0D] tracking-tight leading-snug mb-2.5"
-                  style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" }}
-                >
-                  {section.title}
-                </h2>
-              )}
-              {subtitle && (
-                <p className="font-['Inter',_sans-serif] text-[15px] sm:text-[16px] font-medium text-[#363029] leading-relaxed max-w-3xl">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-          )
+          <SectionHeading
+            eyebrow={eyebrow}
+            title={section.title}
+            subtitle={subtitle}
+          />
         )}
 
         {/* Section Layout Rendering */}
         {isEditorial ? (
           /* =====================================================
-             EDITORIAL CARDS (PRESTIGIOUS, ATTRACTIVE, BOLD, NO HOVER)
+             TWO-COLUMN EDITORIAL LIST (Open top-ruled columns, no boxes)
           ====================================================== */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 mt-6">
-            {parsedItems.map((item, i) => {
-              const hasDescription =
-                Boolean(item.description) &&
-                item.description.trim() !== item.title.trim();
-
-              return (
-                <div
-                  key={i}
-                  className="rounded-2xl border-t-[3px] border-t-[#C9A555] border-x border-b border-[#E2D9CC] bg-white p-6 sm:p-7 shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex flex-col justify-between"
-                >
-                  {/* Top Folio Bar */}
-                  <div className="flex items-center justify-between pb-3.5 mb-3.5 border-b border-[#EFE9DF]">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#FBF7F0] border border-[#E8DFC8] text-[#75521B] font-['IBM_Plex_Mono',_monospace] text-[11.5px] font-bold tracking-wider">
-                      <span className="text-[#8F6A33]">NO.</span>
-                      <span className="text-[#110F0D] font-extrabold">{String(i + 1).padStart(2, "0")}</span>
-                    </span>
-                    <span className="w-2 h-2 rounded-full bg-[#C9A555]" />
-                  </div>
-
-                  {/* Content Details */}
-                  <div className="flex-1 min-w-0">
-                    {item.title ? (
-                      <h3
-                        className="font-heading text-[18px] sm:text-[20px] font-bold leading-[1.35] text-[#110F0D] tracking-[-0.015em]"
-                        style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" }}
-                      >
-                        {item.title}
-                      </h3>
-                    ) : item.description ? (
-                      <h3
-                        className="font-heading text-[18px] sm:text-[20px] font-bold leading-[1.35] text-[#110F0D] tracking-[-0.015em]"
-                        style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" }}
-                      >
-                        {item.description}
-                      </h3>
-                    ) : null}
-
-                    {item.title && hasDescription && (
-                      <p
-                        className="font-['Inter',_sans-serif] text-[14.5px] sm:text-[15.5px] font-medium leading-relaxed text-[#363029] mt-2.5"
-                      >
-                        {item.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* =====================================================
-             RECTANGLE BOXES (OLD / CLASSIC DESIGN, BOLD, NO HOVER)
-          ====================================================== */
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <ul
+            role="list"
+            className={`list-none p-0 m-0 grid grid-cols-1 ${
+              isSingleItem ? "max-w-3xl gap-y-6" : "md:grid-cols-2 gap-x-10 gap-y-8"
+            }`}
+          >
             {parsedItems.map((item, i) => {
               const hasTitle = Boolean(item.title);
               const hasDescription =
@@ -163,41 +95,96 @@ const ListSection = ({ section }) => {
                 item.description.trim() !== item.title.trim();
 
               return (
-                <div
+                <li
                   key={i}
-                  className="flex items-start gap-4 border border-[#2A2623]/15 bg-white/70 p-5 rounded-lg shadow-sm"
+                  className="border-t border-[#2A2623]/20 pt-4 min-w-0"
                 >
-                  <span className="mt-2 w-2 h-2 bg-[#C9A555] shrink-0 rotate-45" />
-                  <div className="flex-1 min-w-0">
-                    {hasTitle ? (
-                      <>
-                        <strong
-                          className="block font-heading font-bold text-[17px] sm:text-[18px] text-[#110F0D] mb-1.5 leading-snug"
-                          style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" }}
-                        >
-                          {item.title}
-                        </strong>
-                        {hasDescription && (
-                          <p className="font-['Inter',_sans-serif] font-medium text-[14.5px] text-[#363029] leading-relaxed">
-                            {item.description}
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <strong
-                        className="block font-heading font-bold text-[17px] text-[#110F0D] leading-snug"
-                        style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" }}
-                      >
-                        {item.description}
-                      </strong>
-                    )}
-                  </div>
-                </div>
+                  {hasTitle ? (
+                    <>
+                      <h3 className="font-['Fraunces'] text-[1.125rem] sm:text-[1.25rem] font-medium leading-[1.35] tracking-[-0.01em] text-[#2A2623] break-words [text-wrap:balance]">
+                        {item.title}
+                      </h3>
+                      {hasDescription && (
+                        <p className="mt-2 font-['Inter'] text-[0.9375rem] leading-[1.65] text-[#5C554C] max-w-[60ch] break-words [text-wrap:pretty]">
+                          {item.description}
+                        </p>
+                      )}
+                    </>
+                  ) : item.description ? (
+                    <p className="font-['Inter'] text-[1rem] leading-[1.65] text-[#2A2623] max-w-[60ch] break-words [text-wrap:pretty]">
+                      {item.description}
+                    </p>
+                  ) : null}
+                </li>
               );
             })}
-          </div>
+          </ul>
+        ) : hasPairedContent ? (
+          /* =====================================================
+             PROSPECTUS SPLIT LEDGER (Left title, right detail)
+          ====================================================== */
+          <ul
+            role="list"
+            className="list-none p-0 m-0 border-t border-[#2A2623]/25 border-b border-[#E6DED3] divide-y divide-[#E6DED3]"
+          >
+            {parsedItems.map((item, i) => {
+              const hasTitle = Boolean(item.title);
+              const hasDescription =
+                Boolean(item.description) &&
+                item.description.trim() !== item.title.trim();
+
+              return (
+                <li
+                  key={i}
+                  className="py-5 sm:py-6 grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-8 items-baseline min-w-0"
+                >
+                  <div className="md:col-span-4 min-w-0">
+                    {hasTitle && (
+                      <h3 className="font-['Fraunces'] text-[1.125rem] sm:text-[1.1875rem] font-medium leading-[1.35] tracking-[-0.01em] text-[#2A2623] break-words [text-wrap:balance]">
+                        {item.title}
+                      </h3>
+                    )}
+                  </div>
+
+                  {(hasDescription || (!hasTitle && item.description)) && (
+                    <div className="md:col-span-8 min-w-0">
+                      <p className="font-['Inter'] text-[0.9375rem] sm:text-[1rem] leading-[1.65] text-[#5C554C] max-w-[62ch] break-words [text-wrap:pretty]">
+                        {item.description}
+                      </p>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          /* =====================================================
+             CLEAN RULED BULLET LIST (Single-statement items)
+          ====================================================== */
+          <ul
+            role="list"
+            className="list-none p-0 m-0 max-w-3xl border-t border-[#2A2623]/25 border-b border-[#E6DED3] divide-y divide-[#E6DED3]"
+          >
+            {parsedItems.map((item, i) => {
+              const text = item.title || item.description;
+              return (
+                <li
+                  key={i}
+                  className="py-4 flex items-baseline gap-3.5 min-w-0"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full bg-[#8A6B3F] shrink-0 self-start mt-[0.55em]"
+                  />
+                  <p className="flex-1 min-w-0 font-['Inter'] text-[1rem] sm:text-[1.0625rem] leading-[1.6] text-[#2A2623] max-w-[65ch] break-words [text-wrap:pretty]">
+                    {text}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
+      </section>
     </Reveal>
   );
 };

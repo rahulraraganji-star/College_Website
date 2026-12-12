@@ -142,7 +142,7 @@ const CollectionEditor = ({
                 List Display Style
               </label>
               <p className="text-xs text-gray-500 mb-3.5">
-                Select between the classic boxed layout or the modern editorial cards
+                Choose a horizontal-rule ledger or a clean two-column top-ruled layout
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
@@ -161,14 +161,14 @@ const CollectionEditor = ({
                         : "bg-gray-100 text-gray-400"
                     }`}
                   >
-                    <div className="w-2 h-2 bg-current rotate-45" />
+                    <span className="w-2.5 h-0.5 bg-current rounded-full" />
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-gray-900">
-                      Rectangle (Old)
+                      Ruled Rows
                     </div>
                     <div className="text-xs text-gray-500 mt-0.5">
-                      Classic rectangular boxes with diamond bullets
+                      Single-column list with clean horizontal dividers
                     </div>
                   </div>
                 </button>
@@ -189,14 +189,14 @@ const CollectionEditor = ({
                         : "bg-gray-100 text-gray-400"
                     }`}
                   >
-                    01
+                    ||
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-gray-900">
-                      Editorial Cards (New)
+                      Two-Column List
                     </div>
                     <div className="text-xs text-gray-500 mt-0.5">
-                      Modern cards with numbered badges & titles
+                      Open two-column list with top rules and serif titles
                     </div>
                   </div>
                 </button>
